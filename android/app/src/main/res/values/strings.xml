@@ -1,0 +1,5 @@
+<resources>
+  <string name="app_name">Agent</string>
+  <string name="accessibility_label">Agent</string>
+  <string name="accessibility_description">Agent reads the screen and performs taps, typing, and swipes for tasks you request. It asks you when it cannot do something.</string>
+</resources>
