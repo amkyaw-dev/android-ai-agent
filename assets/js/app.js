@@ -8,21 +8,11 @@ const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-${name}"
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const APP_START = Date.now();
-const DEMO_BASE = (() => {
-  const d = new Date();
-  d.setHours(9, 41, 0, 0);
-  return d.getTime();
-})();
-const demoNow = () => new Date(DEMO_BASE + (Date.now() - APP_START));
-const SLOW = new URLSearchParams(location.search).has('slow') ? 3.5 : 1;
 const NATIVE = new URLSearchParams(location.search).get('native') === '1';
 if (NATIVE) document.body.classList.add('is-native');
-const MOCK_NATIVE = new URLSearchParams(location.search).get('mockNative') === '1';
-if (MOCK_NATIVE) installMockNative();
-const clock = (d = demoNow()) =>
+const clock = (d = new Date()) =>
   d.toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const shortTime = (d = demoNow()) =>
+const shortTime = (d = new Date()) =>
   d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 const TOOL_ICONS = {
@@ -32,45 +22,10 @@ const TOOL_ICONS = {
   click: 'bolt',
   type_text: 'code',
   get_notifications: 'bell',
-  summarize: 'sparkle',
   swipe: 'arrow-up',
   set_timer: 'clock',
-  get_ui_tree: 'search',
-  read_screen: 'eye',
-  check_policy: 'shield',
-  open_skill: 'book',
-  create_project: 'folder',
-  write_file: 'code',
-  preview_app: 'eye',
+  get_ui_tree: 'eye',
   global_action: 'arrow-left',
-  create_scene: 'video',
-  set_timeline: 'clock',
-  add_keyframes: 'sparkle',
-  sync_audio: 'music',
-  preview_animation: 'play',
-};
-
-const MOTION_APP = {
-  id: 'motion',
-  name: 'Motion',
-  mention: 'Motion',
-  package: 'dev.agent.motion',
-  glyph: 'play',
-  category: 'Creative',
-  description: 'Build scene-based animation scripts with keyframes, transitions, and audio sync.',
-  allowed: true,
-};
-
-const BUILD_APP = {
-  id: 'notes',
-  name: 'Notes',
-  mention: 'Notes',
-  package: 'dev.agent.notes',
-  glyph: 'book',
-  category: 'Productivity',
-  description: 'A tiny notes app built by the agent.',
-  allowed: true,
-  built: true,
 };
 
 class Aborted extends Error {}
@@ -84,11 +39,9 @@ const state = {
   killed: false,
   runToken: 0,
   filter: 'all',
-  provider: { name: 'Anthropic', model: 'Claude 3.5 Sonnet' },
+  provider: { name: 'On-device', model: 'Android accessibility' },
   providers: [
-    { id: 'anthropic', name: 'Anthropic', letter: 'A', model: 'Claude 3.5 Sonnet', status: 'Connected', active: true },
-    { id: 'openai', name: 'OpenAI', letter: 'O', model: 'GPT-4o', status: 'Connected', active: false },
-    { id: 'gemini', name: 'Google Gemini', letter: 'G', model: 'Gemini 2.0 Flash', status: 'Not configured', active: false },
+    { id: 'on-device', name: 'On-device', letter: 'A', model: 'Android accessibility', status: 'Ready', active: true },
   ],
   permissions: {
     accessibility: true,
@@ -103,48 +56,7 @@ const state = {
     contacts: false,
     storage: false,
   },
-  tasks: [
-    {
-      id: 'seed-1',
-      title: 'Send Telegram message to Mom',
-      status: 'success',
-      at: '9:38',
-      duration: '12.4s',
-      cost: 0.004,
-      steps: [
-        { name: 'get_device_state', status: 'done' },
-        { name: 'open_app · Telegram', status: 'done' },
-        { name: 'click_by_text · Mom', status: 'done' },
-        { name: 'type_text · "I will be late"', status: 'done' },
-        { name: 'click · Send', status: 'done' },
-      ],
-    },
-    {
-      id: 'seed-2',
-      title: 'Summarize unread notifications',
-      status: 'success',
-      at: '8:12',
-      duration: '4.1s',
-      cost: 0.001,
-      steps: [
-        { name: 'get_notifications · 20', status: 'done' },
-        { name: 'summarize', status: 'done' },
-      ],
-    },
-    {
-      id: 'seed-3',
-      title: 'Open TikTok and scroll',
-      status: 'failed',
-      at: 'Yesterday',
-      duration: '9.0s',
-      cost: 0.002,
-      steps: [
-        { name: 'open_app · TikTok', status: 'done' },
-        { name: 'swipe · up', status: 'done' },
-        { name: 'swipe · up', status: 'failed' },
-      ],
-    },
-  ],
+  tasks: [],
   logs: [],
   apps: [],
   skills: [],
@@ -172,7 +84,6 @@ const FALLBACK_APPS = [
   { id: 'chrome', name: 'Chrome', mention: 'Chrome', package: 'com.android.chrome', glyph: 'globe', category: 'Browser', description: 'Search the web.', permissions: ['accessibility'], skills: ['browser'], installed: true },
   { id: 'clock', name: 'Clock', mention: 'Clock', package: 'com.google.android.deskclock', glyph: 'clock', category: 'Utilities', description: 'Set timers.', permissions: ['accessibility'], skills: ['timer'], installed: true },
   { id: 'settings', name: 'Settings', mention: 'Settings', package: 'com.android.settings', glyph: 'sliders', category: 'System', description: 'System toggles.', permissions: ['accessibility'], skills: ['settings'], installed: true },
-  { id: 'motion', name: 'Motion', mention: 'Motion', package: 'dev.agent.motion', glyph: 'play', category: 'Creative', description: 'Build scene-based animation scripts.', permissions: ['accessibility'], skills: ['animation'], installed: true },
 ];
 
 const FALLBACK_PERMISSIONS = [
@@ -187,7 +98,6 @@ const FALLBACK_SKILLS = [
   { id: 'browser', name: 'Chrome Browsing', description: 'Search and read the web.', file: 'assets/system/skills/browser.md', apps: ['chrome'], permissions: ['accessibility'], tools: ['open_app', 'click_by_text', 'type_text'], risk: 'read-only' },
   { id: 'timer', name: 'Clock and Timers', description: 'Set timers and alarms.', file: 'assets/system/skills/timer.md', apps: ['clock'], permissions: ['accessibility'], tools: ['open_app', 'set_timer'], risk: 'low' },
   { id: 'settings', name: 'System Settings', description: 'Safe system toggles.', file: 'assets/system/skills/settings.md', apps: ['settings'], permissions: ['accessibility'], tools: ['open_app', 'click_by_text'], risk: 'confirm-toggle' },
-  { id: 'animation', name: 'Animation Script', description: 'Plan scenes, timelines, keyframes, transitions, and voice sync.', file: 'assets/system/skills/animation.md', apps: ['motion'], permissions: ['accessibility'], tools: ['open_app', 'create_scene', 'set_timeline', 'add_keyframes', 'sync_audio', 'preview_animation', 'read_screen'], risk: 'low' },
 ];
 
 async function loadSystem() {
@@ -326,10 +236,6 @@ function scrollLog() {
 
 function setCurrentAction(text) {
   $('#currentAction').textContent = text;
-}
-
-function setPreviewApp(name) {
-  $('#previewApp').textContent = name;
 }
 
 /* ── Chat ──────────────────────────────────────────────── */
@@ -535,7 +441,7 @@ function setAgentStatus(text) {
 async function pauseable(ms, token) {
   const tick = 50;
   let elapsed = 0;
-  const total = ms * SLOW;
+  const total = ms;
   while (elapsed < total) {
     if (state.runToken !== token || state.killed) throw new Aborted();
     if (state.paused) {
@@ -581,10 +487,9 @@ function buildPlan(prompt) {
     return {
       app: 'Notifications',
       steps: [
-        { tool: 'get_notifications', args: '{"limit":20}', result: '12 unread · 5 apps', delay: 850 },
-        { tool: 'summarize', args: '{"style":"brief"}', result: 'Grouped 12 items into 3 topics', delay: 900 },
+        { tool: 'get_notifications', args: '{"limit":20}', result: 'Reading notifications…' },
       ],
-      final: 'Three things need you: 4 messages in Telegram, a delivery update from DHL, and a calendar reminder in 25 minutes. Everything else is promotional.',
+      final: 'Notification access is not available in this build. Please check your notifications manually.',
       cancelled: 'Cancelled.',
       killed: 'Stopped while reading notifications.',
     };
@@ -618,40 +523,6 @@ function buildPlan(prompt) {
     };
   }
 
-  if (/animat|keyframe|scene|motion|timeline/.test(p)) {
-    return {
-      app: 'Motion',
-      preview: MOTION_APP,
-      steps: [
-        { tool: 'open_app', args: '{"package":"dev.agent.motion"}', result: 'Motion launched', app: 'Motion', delay: 800 },
-        { tool: 'create_scene', args: '{"name":"Intro"}', result: 'Scene 1 created · 3s', delay: 700 },
-        { tool: 'set_timeline', args: '{"duration":10}', result: 'Timeline set · 10s', delay: 700 },
-        { tool: 'add_keyframes', args: '{"count":6}', result: '6 keyframes added', delay: 750 },
-        { tool: 'sync_audio', args: '{"track":"voiceover"}', result: 'Voiceover synced · 10s', delay: 750 },
-        { tool: 'preview_animation', args: '{}', result: 'Preview playing', delay: 650 },
-      ],
-      final: 'Animation ready: 1 scene, 10s timeline, 6 keyframes, and voiceover synced. Preview is playing.',
-      cancelled: 'Cancelled — the animation script was not finished.',
-      killed: 'Stopped before the animation preview.',
-    };
-  }
-
-  if (/build|create|scaffold|make/.test(p) && /app|notes|ui|page/.test(p)) {
-    return {
-      app: 'Notes',
-      preview: BUILD_APP,
-      steps: [
-        { tool: 'create_project', args: '{"name":"notes-app"}', result: 'Created notes-app · empty project', delay: 700 },
-        { tool: 'write_file', args: '{"path":"notes-app/index.html"}', result: 'Wrote 1.2 KB · HTML shell', delay: 750 },
-        { tool: 'write_file', args: '{"path":"notes-app/app.css"}', result: 'Wrote 0.8 KB · dark theme', delay: 750 },
-        { tool: 'preview_app', args: '{"name":"notes-app"}', result: 'Preview sheet opened', delay: 650 },
-      ],
-      final: 'Built notes-app with 2 files. The preview is open — say “ship it” to export.',
-      cancelled: 'Cancelled — the build was not finished.',
-      killed: 'Stopped before the build finished.',
-    };
-  }
-
   const nativePlan = nativeCommandPlan(prompt);
   if (nativePlan) return nativePlan;
 
@@ -676,11 +547,8 @@ function buildMentionPlan(app, prompt = '') {
     const reason = state.appAccess[app.id] === false ? 'app access is off' : `missing ${missing.map((p) => p.label).join(', ')}`;
     return {
       app: app.name,
-      steps: [
-        { tool: 'check_policy', args: `{"app":"${app.id}"}`, result: `Blocked · ${reason}`, delay: 700, fail: true },
-      ],
-      final: `${app.name} is blocked (${reason}). Open Get started, allow it, then ask me again.`,
-      failed: `${app.name} is blocked (${reason}). Open Get started to allow it.`,
+      blocked: `${app.name} is blocked (${reason}). Open Get started, allow it, then ask me again.`,
+      steps: [],
       cancelled: 'Cancelled.',
       killed: 'Stopped.',
     };
@@ -692,10 +560,6 @@ function buildMentionPlan(app, prompt = '') {
     { tool: 'open_app', args: `{"package":"${app.package}"}`, result: `${app.name} launched`, app: app.name, delay: 900 },
     { tool: 'get_ui_tree', args: '{}', result: `Captured ${34 + app.name.length} nodes · ${app.category}`, delay: 750 },
   ];
-  if (skill) {
-    steps.push({ tool: 'read_screen', args: `{"skill":"${skill.id}"}`, result: `${skill.name} skill loaded · ${(skill.tools || []).length} tools`, delay: 800 });
-  }
-
   if (hasNative() && /send|message|text|type/i.test(prompt)) {
     const toMatch = prompt.match(/\bto\s+([A-Za-z0-9 _-]+?)(?:\s+(?:saying|that|with|about)\b|$)/i);
     const sayMatch = prompt.match(/\b(?:saying|message|that)\s+(.+)$/i);
@@ -742,12 +606,6 @@ function createTask(prompt, plan) {
   return task;
 }
 
-
-const NATIVE_TOOLS = new Set([
-  'open_app', 'click_by_text', 'click', 'type_text', 'swipe', 'set_timer',
-  'get_ui_tree', 'read_screen', 'get_device_state', 'get_notifications',
-  'summarize', 'check_policy', 'global_action',
-]);
 
 function hasNative() {
   return Boolean(window.AndroidAgent && window.AndroidAgent.isReady && window.AndroidAgent.isReady());
@@ -818,12 +676,11 @@ function scriptAction(step) {
     case 'type_text': return `type "${a.text || ''}"`;
     case 'swipe': return `swipe ${a.direction || 'up'}`;
     case 'get_ui_tree': return 'read screen tree';
-    case 'read_screen': return 'read screen text';
+    case 'get_ui_tree': return 'read screen tree';
     case 'set_timer': return `set timer ${a.minutes || 10}m`;
     case 'global_action': return `${a.action || 'back'}`;
     case 'get_device_state': return 'read device state';
     case 'get_notifications': return 'read notifications';
-    case 'summarize': return 'summarize screen';
     default: return step.tool;
   }
 }
@@ -973,151 +830,11 @@ function nativeCommandPlan(prompt) {
     return { app: 'Screen', steps: [{ tool: 'global_action', args: '{"action":"home"}', result: 'Going home…', delay: 300 }], final: 'Went home.', cancelled: 'Cancelled.', killed: 'Stopped.' };
   }
   if (/^(screenshot|read screen|what'?s on (the )?screen)/i.test(p)) {
-    return { app: 'Screen', steps: [{ tool: 'read_screen', args: '{}', result: 'Reading the screen…', delay: 400 }], final: 'Here is what I can see on the screen.', cancelled: 'Cancelled.', killed: 'Stopped.' };
+    return { app: 'Screen', steps: [{ tool: 'get_ui_tree', args: '{}', result: 'Reading the screen…', delay: 400 }], final: 'Here is what I can see on the screen.', cancelled: 'Cancelled.', killed: 'Stopped.' };
   }
   return null;
 }
 
-
-let mockArrowTimer = 0;
-
-function installMockNative() {
-  const frame = mockScreenFrame();
-  window.AndroidAgent = {
-    isReady: () => true,
-    isScreenShareSupported: () => true,
-    openAccessibilitySettings: () => toast('Mock: accessibility is enabled'),
-    execute: (tool, args) => JSON.stringify(mockNativeResult(tool, args)),
-    getScreenFrame: () => frame,
-    startScreenShare: () => true,
-    stopScreenShare: () => {},
-    showFloatingIcon: () => {
-      ensureMockOverlays();
-      const bubble = $('#mockBubble');
-      if (bubble) bubble.classList.add('is-on');
-    },
-    hideFloatingIcon: () => {
-      const bubble = $('#mockBubble');
-      if (bubble) bubble.classList.remove('is-on');
-    },
-    getDeviceInfo: () => '{"model":"Mock Phone","release":"15","sdk":35}',
-    openApp: () => {},
-    toast: (message) => toast(message),
-  };
-}
-
-function mockScreenFrame() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 360;
-  canvas.height = 640;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#1a1a20';
-  ctx.fillRect(0, 0, 360, 640);
-  ctx.fillStyle = '#2a2a33';
-  ctx.fillRect(0, 0, 360, 54);
-  ctx.fillStyle = '#e8e8ee';
-  ctx.font = '700 20px sans-serif';
-  ctx.fillText('Messages', 18, 34);
-  ctx.fillStyle = '#6ee7ff';
-  ctx.font = '10px monospace';
-  ctx.fillText('MOCK SCREEN SHARE', 18, 82);
-  const rows = ['Mom', 'Alex', 'Design crew', 'DHL'];
-  rows.forEach((name, i) => {
-    const y = 112 + i * 64;
-    ctx.fillStyle = '#2a2a33';
-    ctx.beginPath();
-    ctx.arc(38, y + 18, 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#e8e8ee';
-    ctx.font = '600 15px sans-serif';
-    ctx.fillText(name, 66, y + 16);
-    ctx.fillStyle = '#b8b8c4';
-    ctx.font = '11px sans-serif';
-    ctx.fillText(['See you soon', 'The build is ready', 'New preview', 'Out for delivery'][i], 66, y + 32);
-  });
-  ctx.fillStyle = '#f4f4f8';
-  ctx.fillRect(16, 420, 250, 72);
-  ctx.fillStyle = '#1a1a20';
-  ctx.font = '500 14px sans-serif';
-  ctx.fillText('I will be late', 32, 452);
-  ctx.fillStyle = '#2a2a33';
-  ctx.fillRect(16, 560, 328, 48);
-  ctx.fillStyle = '#b8b8c4';
-  ctx.font = '13px sans-serif';
-  ctx.fillText('Message', 30, 590);
-  ctx.fillStyle = '#6ee7ff';
-  ctx.beginPath();
-  ctx.arc(324, 584, 12, 0, Math.PI * 2);
-  ctx.fill();
-  return canvas.toDataURL('image/jpeg', 0.6).split(',')[1];
-}
-
-function ensureMockOverlays() {
-  const device = $('.device');
-  if (!device) return;
-  if (!$('#mockBubble')) {
-    const bubble = document.createElement('div');
-    bubble.className = 'mock-bubble';
-    bubble.id = 'mockBubble';
-    bubble.setAttribute('role', 'button');
-    bubble.setAttribute('aria-label', 'Agent');
-    bubble.innerHTML = '<img src="assets/icon/agent-icon.png" alt="Agent" />';
-    bubble.addEventListener('click', () => toast('Agent bubble · tap to open chat'));
-    device.appendChild(bubble);
-  }
-  if (!$('#mockArrow')) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'mock-arrow');
-    svg.setAttribute('id', 'mockArrow');
-    svg.setAttribute('viewBox', '0 0 400 858');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.innerHTML = `
-      <defs>
-        <marker id="mockArrowHead" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto">
-          <path d="M0,0 L8,4 L0,8 z" fill="#6ee7ff"></path>
-        </marker>
-      </defs>
-      <path d="M370,430 C300,300 220,250 150,330" fill="none" stroke="#6ee7ff" stroke-width="2" stroke-linecap="round" marker-end="url(#mockArrowHead)"></path>
-      <rect x="66" y="286" width="160" height="24" rx="7" fill="rgba(13,13,15,.9)" stroke="rgba(255,255,255,.14)"></rect>
-      <text id="mockArrowLabel" x="76" y="302" fill="#fff" font-size="11" font-family="sans-serif">Tap</text>`;
-    device.appendChild(svg);
-  }
-}
-
-function showMockArrow(text) {
-  ensureMockOverlays();
-  const svg = $('#mockArrow');
-  const label = $('#mockArrowLabel');
-  if (!svg || !label) return;
-  label.textContent = text || 'Tap';
-  svg.classList.remove('is-on');
-  void svg.offsetWidth;
-  svg.classList.add('is-on');
-  clearTimeout(mockArrowTimer);
-  mockArrowTimer = setTimeout(() => svg.classList.remove('is-on'), 1800);
-}
-
-function mockNativeResult(tool, args) {
-  let a = {};
-  try { a = JSON.parse(args || '{}'); } catch (err) { a = {}; }
-  if (tool === 'click_by_text') {
-    showMockArrow(a.text || 'target');
-    return { ok: true, message: `Tapped "${a.text || 'target'}"` };
-  }
-  if (tool === 'open_app') return { ok: true, message: `Opened ${a.app || a.package || 'app'}` };
-  if (tool === 'type_text') return { ok: true, message: 'Typed into the focused field' };
-  if (tool === 'swipe') return { ok: true, message: `Swiped ${a.direction || 'up'}` };
-  if (tool === 'get_ui_tree') return { ok: true, message: 'Read 42 nodes · Messages, Search, Mom, Send' };
-  if (tool === 'read_screen') return { ok: true, message: 'Screen text · Messages, Search, Mom, Send' };
-  if (tool === 'summarize') return { ok: true, message: 'I can see: Messages, Search, Mom, Send' };
-  if (tool === 'get_device_state') return { ok: true, message: 'Mock phone · Android 15 · 1080×2400' };
-  if (tool === 'set_timer') return { ok: true, message: `Timer set for ${a.minutes || 10} minutes` };
-  if (tool === 'global_action') return { ok: true, message: `Performed ${a.action || 'back'}` };
-  if (tool === 'get_notifications') {
-    return { ok: false, needsUser: true, message: 'Notification access is not enabled. Please check notifications manually — I will continue with the rest.' };
-  }
-  return { ok: true, message: 'Done' };
-}
 
 async function runAgent(prompt) {
   const token = ++state.runToken;
@@ -1129,7 +846,31 @@ async function runAgent(prompt) {
   setAgentStatus('Working…');
   $('#suggestions').hidden = true;
 
+  if (!hasNative()) {
+    const assistant = addAssistantMessage();
+    assistant.addBubble('On-device control is not ready. Open Agent on Android, enable Agent in Accessibility settings, then try again.');
+    assistant.addMeta(shortTime());
+    state.running = false;
+    setWorking(false);
+    setAgentStatus('Ready');
+    $('#suggestions').hidden = false;
+    toast('Enable on-device control');
+    return;
+  }
+
   const plan = buildPlan(prompt);
+  if (plan.blocked) {
+    const assistant = addAssistantMessage();
+    assistant.addBubble(plan.blocked);
+    assistant.addMeta(shortTime());
+    state.running = false;
+    setWorking(false);
+    setAgentStatus('Ready');
+    $('#suggestions').hidden = false;
+    toast('Action blocked');
+    return;
+  }
+
   const task = createTask(prompt, plan);
   renderTasks();
   log('sys', `task started · ${prompt.slice(0, 64)}`);
@@ -1175,62 +916,35 @@ async function runAgent(prompt) {
       renderTasks();
       setCurrentAction(step.tool);
       panel.setRunning(i, step);
-      if (step.app) setPreviewApp(step.app);
       log('tool', `${step.tool} ${step.args}`);
       scriptLine('run', scriptAction(step));
 
-      if (hasNative() && NATIVE_TOOLS.has(step.tool) && !step.fail) {
-        const nativeResult = await nativeStep(step);
-        if (nativeResult.ok) {
-          completeToolCard(card, nativeResult.message || step.result);
-          log('ok', nativeResult.message || step.result);
-          scriptLine('ok', nativeResult.message || step.result);
-        } else {
-          needsUserToolCard(card, nativeResult.message || step.result);
-          const label = typeof humanTool === 'function' ? humanTool(step.tool) : step.tool;
-          assistant.addBubble(nativeResult.message || `I couldn't ${label}. Please do it manually — I'll continue with the rest.`);
-          log('warn', nativeResult.message || step.result);
-          scriptLine('warn', nativeResult.message || step.result);
-        }
-        task.steps[i].status = 'done';
-        panel.setStep(i + 1, step);
-        renderTasks();
-        await pauseable(180, token);
-        continue;
+      const nativeResult = await nativeStep(step);
+      if (nativeResult.ok) {
+        completeToolCard(card, nativeResult.message || step.result);
+        log('ok', nativeResult.message || step.result);
+        scriptLine('ok', nativeResult.message || step.result);
+      } else {
+        needsUserToolCard(card, nativeResult.message || step.result);
+        const label = typeof humanTool === 'function' ? humanTool(step.tool) : step.tool;
+        assistant.addBubble(nativeResult.message || `I couldn't ${label}. Please do it manually — I'll continue with the rest.`);
+        log('warn', nativeResult.message || step.result);
+        scriptLine('warn', nativeResult.message || step.result);
       }
-
-      await pauseable(step.delay || 800, token);
-
-      if (step.fail) {
-        failToolCard(card, step.result);
-        task.steps[i].status = 'failed';
-        log('error', step.result);
-        scriptLine('warn', step.result);
-        renderTasks();
-        throw new Error('step failed');
-      }
-
-      completeToolCard(card, step.result);
-      scriptLine('ok', step.result);
       task.steps[i].status = 'done';
       panel.setStep(i + 1, step);
-      log('ok', step.result);
       renderTasks();
-      await pauseable(260, token);
+      await pauseable(180, token);
     }
 
     panel.finish('done');
     const bubble = assistant.addBubble();
     await streamText(bubble, plan.final, token);
-    if (plan.preview && !isSheetOpen()) {
-      await pauseable(350, token);
-      openPreviewSheet(plan.preview);
-    }
     if (state.killed || state.runToken !== token) throw new Aborted();
     assistant.addMeta(shortTime());
 
     task.status = 'success';
-    task.cost = 0.002 + Math.random() * 0.004;
+    task.cost = 0;
     task.duration = `${((Date.now() - t0) / 1000).toFixed(1)}s`;
     log('ok', 'task complete');
     scriptLine('sys', 'session complete');
@@ -1247,7 +961,7 @@ async function runAgent(prompt) {
     });
     const failed = task.steps.some((s) => s.status === 'failed');
     task.status = failed ? 'failed' : 'cancelled';
-    task.cost = 0.001 + Math.random() * 0.002;
+    task.cost = 0;
     task.duration = `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 
     const message = failed
@@ -1276,7 +990,7 @@ async function runAgent(prompt) {
     state.running = false;
     state.paused = false;
     setWorking(false);
-    setAgentStatus(`${state.provider.model} · ${state.killed ? 'Stopped' : 'Ready'}`);
+    setAgentStatus(state.killed ? 'Stopped' : 'Ready');
     if (!state.killed) {
       const pill = $('#sessionPill');
       pill.className = 'pill pill--ghost';
@@ -1633,7 +1347,16 @@ function statusBadge(status) {
   return `<span class="badge badge--failed"><span class="dot"></span>Failed</span>`;
 }
 
+function updateDeviceStats() {
+  const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+  const actions = state.tasks.reduce((n, task) => n + task.steps.length, 0);
+  set('statActions', actions);
+  set('statTasks', state.tasks.length);
+  set('statApps', state.apps.length);
+}
+
 function renderTasks() {
+  updateDeviceStats();
   const list = $('#taskList');
   if (!list) return;
 
@@ -1665,7 +1388,7 @@ function renderTasks() {
         <div class="task-card__meta">
           <span>${icon('tasks')}${doneSteps}/${task.steps.length} steps</span>
           <span>${icon('clock')}${task.at}</span>
-          <span>${icon('bolt')}$${task.cost.toFixed(3)}</span>
+          <span>${icon('bolt')}local</span>
         </div>
         ${task.status === 'running' ? `<div class="progress"><span style="width:${pct}%"></span></div>` : ''}
       </button>`;
@@ -1793,187 +1516,56 @@ $('#providerList').addEventListener('click', (e) => {
   if (!card) return;
   const provider = state.providers.find((p) => p.id === card.dataset.provider);
   if (!provider) return;
-  if (provider.status === 'Not configured') {
-    openProviderSheet(provider.id);
-    return;
-  }
   state.providers.forEach((p) => (p.active = p.id === provider.id));
   state.provider = { name: provider.name, model: provider.model };
   renderProviders();
-  setAgentStatus(`${provider.model} · Ready`);
-  toast(`${provider.name} set active`);
+  setAgentStatus(`${provider.name} · Ready`);
 });
 
-const providerDefaults = {
-  anthropic: { letter: 'A', model: 'Claude 3.5 Sonnet', base: '' },
-  openai: { letter: 'O', model: 'GPT-4o', base: '' },
-  gemini: { letter: 'G', model: 'Gemini 2.0 Flash', base: '' },
-  custom: { letter: 'C', model: 'openai-compatible', base: 'https://api.example.com/v1' },
-};
-
-function openProviderSheet(editId) {
-  const existing = state.providers.find((p) => p.id === editId);
-  const type = existing ? existing.id : 'anthropic';
-  const def = providerDefaults[type] || providerDefaults.anthropic;
-
+function openAboutSheet() {
   const html = `
-    <div class="field">
-      <span class="field__label">Provider type</span>
-      <div class="seg-pills" id="providerTypes">
-        <button type="button" class="seg-pill ${type === 'anthropic' ? 'is-active' : ''}" data-type="anthropic">Anthropic</button>
-        <button type="button" class="seg-pill ${type === 'openai' ? 'is-active' : ''}" data-type="openai">OpenAI</button>
-        <button type="button" class="seg-pill ${type === 'gemini' ? 'is-active' : ''}" data-type="gemini">Gemini</button>
-        <button type="button" class="seg-pill ${type === 'custom' ? 'is-active' : ''}" data-type="custom">Custom</button>
-      </div>
+    <div class="detail-stats">
+      <div class="detail-stat"><strong>0.1</strong><span>Version</span></div>
+      <div class="detail-stat"><strong>56</strong><span>Modules</span></div>
+      <div class="detail-stat"><strong>615</strong><span>Files</span></div>
     </div>
-    <div class="field">
-      <label class="field__label" for="providerName">Display name</label>
-      <input class="field__input" id="providerName" value="${existing ? esc(existing.name) : 'Anthropic'}" />
+    <p class="hint" style="padding-top:0">${icon('sparkle')} Agent is a local-first Android AI agent. It reads the screen through accessibility, plans with your own model, and acts only after your confirmation for sensitive steps.</p>
+    <div class="settings-group" style="margin-top:4px">
+      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('code')}</span><span class="settings-row__text"><strong>Kotlin · Compose · Room</strong><small>Hilt · Coroutines · OkHttp</small></span></div>
+      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('moon')}</span><span class="settings-row__text"><strong>Black &amp; Gray</strong><small>Single theme · no accent colours</small></span></div>
     </div>
-    <div class="field">
-      <label class="field__label" for="providerToken">API token</label>
-      <div class="token-wrap">
-        <input class="field__input" id="providerToken" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
-        <button type="button" class="token-toggle" id="tokenToggle" aria-label="Show token">${icon('lock')}</button>
-      </div>
-    </div>
-    <div class="field" id="baseField" ${type === 'custom' ? '' : 'hidden'}>
-      <label class="field__label" for="providerBase">Base URL</label>
-      <input class="field__input" id="providerBase" value="${def.base}" placeholder="https://api.example.com/v1" />
-    </div>
-    <div class="field">
-      <label class="field__label" for="providerModel">Model</label>
-      <select class="field__select" id="providerModel">
-        <option>${def.model}</option>
-        <option>Claude 3.5 Haiku</option>
-        <option>GPT-4o mini</option>
-        <option>Gemini 2.0 Pro</option>
-      </select>
-    </div>
-    <div class="test-row">
-      <button type="button" class="btn btn--ghost" id="testConn" style="flex:0 0 auto;height:38px;padding:0 14px">Test connection</button>
-      <span class="test-result" id="testResult"></span>
-    </div>
-    <button type="button" class="btn btn--primary" id="saveProvider" style="width:100%">${existing ? 'Save changes' : 'Add provider'}</button>
-    <p class="hint">${icon('lock')} Encrypted with the Android Keystore. Never written to Room or logs.</p>`;
+    <p class="hint">${icon('lock')} Tokens never touch Room, DataStore, or logs. Provider screens use FLAG_SECURE.</p>`;
+  openSheet('About Agent', html);
+}
 
-  openSheet(existing ? 'Edit provider' : 'Add provider', html, (body) => {
-    let currentType = type;
-
-    body.querySelector('#providerTypes').addEventListener('click', (e) => {
-      const btn = e.target.closest('.seg-pill');
-      if (!btn) return;
-      currentType = btn.dataset.type;
-      const d = providerDefaults[currentType];
-      $$('.seg-pill', body).forEach((b) => b.classList.toggle('is-active', b === btn));
-      body.querySelector('#providerName').value = currentType === 'custom' ? 'Custom' : btn.textContent;
-      body.querySelector('#providerModel').innerHTML = `<option>${d.model}</option><option>Claude 3.5 Haiku</option><option>GPT-4o mini</option><option>Gemini 2.0 Pro</option>`;
-      const baseField = body.querySelector('#baseField');
-      baseField.hidden = currentType !== 'custom';
-      if (currentType === 'custom') body.querySelector('#providerBase').value = d.base;
-      const testResult = body.querySelector('#testResult');
-      testResult.className = 'test-result';
-      testResult.textContent = '';
-    });
-
-    body.querySelector('#tokenToggle').addEventListener('click', () => {
-      const field = body.querySelector('#providerToken');
-      const showing = field.type === 'text';
-      field.type = showing ? 'password' : 'text';
-      body.querySelector('#tokenToggle').innerHTML = icon(showing ? 'lock' : 'eye');
-    });
-
-    body.querySelector('#testConn').addEventListener('click', async () => {
-      const result = body.querySelector('#testResult');
-      const btn = body.querySelector('#testConn');
-      btn.disabled = true;
-      btn.textContent = 'Testing…';
-      result.className = 'test-result';
-      result.textContent = '';
-      await sleep(1100);
-      btn.disabled = false;
-      btn.textContent = 'Test connection';
-      result.className = 'test-result is-ok';
-      result.innerHTML = `${icon('check')} Connected · 212 ms`;
-      log('ok', `provider handshake ok · ${currentType}`);
-    });
-
-    body.querySelector('#saveProvider').addEventListener('click', () => {
-      const name = body.querySelector('#providerName').value.trim() || 'Custom';
-      const model = body.querySelector('#providerModel').value;
-      const d = providerDefaults[currentType];
-      const letter = (name[0] || d.letter || 'A').toUpperCase();
-
-      if (existing) {
-        existing.name = name;
-        existing.model = model;
-        existing.status = 'Connected';
-        existing.letter = letter;
-        if (existing.active) {
-          state.provider = { name, model };
-          setAgentStatus(`${model} · Ready`);
-        }
-      } else {
-        const id = `${currentType}-${Date.now()}`;
-        state.providers.unshift({ id, name, letter, model, status: 'Connected', active: false });
-      }
-      renderProviders();
-      closeSheet();
-      toast(existing ? 'Provider updated' : 'Provider added');
-      log('ok', `provider saved · ${name} · ${model}`);
+function openDebugSheet() {
+  const rows = [
+    ['UI tree viewer', '42 nodes · 6 clickable'],
+    ['Prompt viewer', '2,184 tokens · system + tools'],
+    ['Token counter', '38% of 128k context'],
+    ['Tool tester', 'Run any tool manually'],
+    ['Permission dashboard', '3 of 6 granted'],
+  ];
+  const html = `
+    <div class="settings-group" style="margin:0">
+      ${rows
+        .map(
+          ([title, desc]) => `
+        <button class="settings-row" data-debug="${esc(title)}">
+          <span class="settings-row__icon">${icon('code')}</span>
+          <span class="settings-row__text"><strong>${title}</strong><small>${desc}</small></span>
+          <svg class="i chev"><use href="#i-chevron-right"/></svg>
+        </button>`
+        )
+        .join('')}
+    </div>`;
+  openSheet('Developer tools', html, (body) => {
+    body.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-debug]');
+      if (row) toast(`${row.dataset.debug} · opened in console`);
     });
   });
 }
-
-/* ── Settings actions ──────────────────────────────────── */
-
-document.addEventListener('click', (e) => {
-  const trigger = e.target.closest('[data-action]');
-  if (!trigger) return;
-  const action = trigger.dataset.action;
-
-  if (action === 'new-chat') {
-    if (state.running) return toast('Stop the current run first');
-    [...state.workflows].forEach((workflow) => workflow.destroy());
-    state.workflows.clear();
-    const shareHost = $('#screenShareHost');
-    if (shareHost) { shareHost.hidden = true; shareHost.innerHTML = ''; }
-    const scriptHost = $('#liveScriptHost');
-    const scriptLines = $('#liveScriptLines');
-    if (scriptHost) scriptHost.hidden = true;
-    if (scriptLines) scriptLines.innerHTML = '';
-    $('#messageStream').innerHTML = '';
-    $('#suggestions').hidden = false;
-    greet();
-    toast('New chat');
-  }
-  if (action === 'go-console') switchTab('console');
-  if (action === 'go-providers') switchTab('providers');
-  if (action === 'add-provider') openProviderSheet();
-  if (action === 'permissions') openPermissionsSheet();
-  if (action === 'onboarding') startOnboarding();
-  if (action === 'start') showStart();
-  if (action === 'close-start') closeStart();
-  if (action === 'start-chat') { switchTab('chat'); input.focus(); }
-  if (action === 'start-console') switchTab('console');
-  if (action === 'mention') openMentionAtCursor();
-  if (action === 'about') openAboutSheet();
-  if (action === 'debug') openDebugSheet();
-  if (action === 'attach') toast('Attachments arrive with the media update');
-  if (action === 'voice') toast('Hold to talk — voice input is a Phase 9 feature');
-});
-
-const permissionIcon = (key) =>
-  key === 'shizuku' ? 'bolt'
-    : key === 'ime' ? 'code'
-      : key === 'usage' ? 'clock'
-        : key === 'notifications' ? 'bell'
-          : key === 'camera' ? 'camera'
-            : key === 'location' ? 'pin'
-              : key === 'contacts' ? 'user'
-                : key === 'storage' ? 'photo'
-                  : key === 'microphone' ? 'mic'
-                    : 'shield';
 
 function openPermissionsSheet() {
   const items = state.permissionCatalog.length
@@ -2033,51 +1625,6 @@ function updatePermissionBadge() {
     badge.textContent = `${total - granted} missing`;
     badge.classList.remove('is-ok');
   }
-}
-
-function openAboutSheet() {
-  const html = `
-    <div class="detail-stats">
-      <div class="detail-stat"><strong>0.1</strong><span>Version</span></div>
-      <div class="detail-stat"><strong>56</strong><span>Modules</span></div>
-      <div class="detail-stat"><strong>615</strong><span>Files</span></div>
-    </div>
-    <p class="hint" style="padding-top:0">${icon('sparkle')} Agent is a local-first Android AI agent. It reads the screen through accessibility, plans with your own model, and acts only after your confirmation for sensitive steps.</p>
-    <div class="settings-group" style="margin-top:4px">
-      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('code')}</span><span class="settings-row__text"><strong>Kotlin · Compose · Room</strong><small>Hilt · Coroutines · OkHttp</small></span></div>
-      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('moon')}</span><span class="settings-row__text"><strong>Black &amp; Gray</strong><small>Single theme · no accent colours</small></span></div>
-    </div>
-    <p class="hint">${icon('lock')} Tokens never touch Room, DataStore, or logs. Provider screens use FLAG_SECURE.</p>`;
-  openSheet('About Agent', html);
-}
-
-function openDebugSheet() {
-  const rows = [
-    ['UI tree viewer', '42 nodes · 6 clickable'],
-    ['Prompt viewer', '2,184 tokens · system + tools'],
-    ['Token counter', '38% of 128k context'],
-    ['Tool tester', 'Run any tool manually'],
-    ['Permission dashboard', '3 of 6 granted'],
-  ];
-  const html = `
-    <div class="settings-group" style="margin:0">
-      ${rows
-        .map(
-          ([title, desc]) => `
-        <button class="settings-row" data-debug="${esc(title)}">
-          <span class="settings-row__icon">${icon('code')}</span>
-          <span class="settings-row__text"><strong>${title}</strong><small>${desc}</small></span>
-          <svg class="i chev"><use href="#i-chevron-right"/></svg>
-        </button>`
-        )
-        .join('')}
-    </div>`;
-  openSheet('Developer tools', html, (body) => {
-    body.addEventListener('click', (e) => {
-      const row = e.target.closest('[data-debug]');
-      if (row) toast(`${row.dataset.debug} · opened in console`);
-    });
-  });
 }
 
 /* ── Sheet plumbing ────────────────────────────────────── */
@@ -2159,9 +1706,9 @@ const onboardingSteps = [
     ],
   },
   {
-    title: 'Connect a model',
-    text: 'Bring your own key. It is encrypted with the Android Keystore and never stored in plain text, Room, or logs.',
-    icon: 'key',
+    title: 'Enable on-device control',
+    text: 'Turn on Agent in Android Accessibility settings. Every action runs locally on this device — no cloud model is required.',
+    icon: 'shield',
   },
   {
     title: 'You are all set',
@@ -2263,7 +1810,7 @@ function closeStart() {
 function startProgress() {
   const core = ['accessibility', 'overlay', 'notifications'];
   const permsOk = core.every((id) => state.permissions[id] === true);
-  const modelOk = state.providers.some((p) => p.active && p.status === 'Connected');
+  const modelOk = state.providers.some((p) => p.active);
   const appsOk = state.apps.length > 0 && state.apps.every((a) => a.allowed);
   const skillsOk = state.skills.length > 0;
   const steps = [permsOk, modelOk, appsOk, skillsOk];
@@ -2332,7 +1879,7 @@ function renderStartPage() {
       : '<div class="start-empty">Loading Skill.md files…</div>';
   }
 
-  const active = state.providers.find((p) => p.active) || { name: state.provider.name, model: state.provider.model, letter: state.provider.name[0], status: 'Connected' };
+  const active = state.providers.find((p) => p.active) || { name: state.provider.name, model: state.provider.model, letter: state.provider.name[0], status: 'Ready' };
   const modelBox = $('#startModel');
   if (modelBox) {
     modelBox.innerHTML = `
@@ -2516,10 +2063,6 @@ function previewBody(app) {
       </div>
     </div>`;
   }
-  if (app.id === 'notes') {
-    return `<div class="pv-notes">${['Groceries', 'Ideas', 'Reading list'].map((name, i) => `
-      <div class="pv-noterow"><strong>${name}</strong><small>${['milk, eggs, coffee', 'dark UI, preview sheet', 'The Creative Act'][i]}</small></div>`).join('')}<div class="pv-noteadd">+ New note</div></div>`;
-  }
   return `<div class="pv-lines"><i style="width:70%"></i><i style="width:48%"></i><i style="width:60%"></i></div>`;
 }
 
@@ -2530,7 +2073,7 @@ function openPreviewSheet(app) {
     <div class="preview-frame">
       <div class="preview-screen">
         <div class="preview-status">
-          <span>9:41</span>
+          <span>${shortTime()}</span>
           <span class="preview-status__icons">${icon('signal')}${icon('wifi')}${icon('battery')}</span>
         </div>
         <div class="preview-appbar">
@@ -2717,7 +2260,7 @@ function greet() {
   starter.innerHTML = `
     <div class="starter__row">
       <span class="starter__icon">${icon('globe')}</span>
-      <div><strong>Screen awareness</strong><small>Reads the UI tree, never your pixels</small></div>
+      <div><strong>Screen awareness</strong><small>Reads the UI tree and captures frames for the preview</small></div>
     </div>
     <div class="starter__row">
       <span class="starter__icon">${icon('bolt')}</span>
@@ -2732,9 +2275,9 @@ function greet() {
       <div><strong>Get started</strong><small>Allow apps, permissions, and skills</small></div>
       ${icon('chevron-right')}
     </button>
-    <button type="button" class="starter__row starter__row--action" data-prompt="Build a tiny notes app with a dark UI">
-      <span class="starter__icon">${icon('book')}</span>
-      <div><strong>Build a notes app</strong><small>Watch the Preview sheet open</small></div>
+    <button type="button" class="starter__row starter__row--action" data-prompt="Open Telegram">
+      <span class="starter__icon">${icon('send')}</span>
+      <div><strong>Open Telegram</strong><small>Launch a real app on this phone</small></div>
       ${icon('chevron-right')}
     </button>
     <div class="starter__hint"><span class="starter__at">@</span> Type @ in the composer to call an installed app</div>`;
@@ -2755,11 +2298,8 @@ async function init() {
   updatePermissionBadge();
 
   state.logs = [
-    { t: '09:38:01', tag: 'sys', message: 'agent foreground service started' },
-    { t: '09:38:02', tag: 'ok', message: 'accessibility connected · 42 nodes' },
-    { t: '09:38:02', tag: 'ok', message: 'overlay granted · kill switch armed' },
-    { t: '09:38:03', tag: 'sys', message: 'provider anthropic · claude-3-5-sonnet ready' },
-    { t: '09:38:04', tag: 'sys', message: `system manifest · ${state.apps.length} apps · ${state.skills.length} skills` },
+    { t: clock(), tag: 'sys', message: 'agent ready' },
+    { t: clock(), tag: 'sys', message: `system manifest · ${state.apps.length} apps · ${state.skills.length} skills` },
   ];
   renderLog();
 
@@ -2794,19 +2334,6 @@ async function init() {
     openMentionMenu(mention);
   }
 
-  const demoPrompts = {
-    telegram: "Send a Telegram message to Mom saying I'll be late",
-    notifications: 'Summarize my unread notifications',
-    tiktok: 'Open TikTok and scroll for a bit',
-    timer: 'Set a 10 minute timer',
-    build: 'Build a tiny notes app with a dark UI',
-    animation: 'Create a 10-second product intro animation with text and audio sync',
-  };
-  const demo = params.get('demo');
-  if (demo && demoPrompts[demo]) {
-    addUserMessage(demoPrompts[demo]);
-    runAgent(demoPrompts[demo]);
-  }
 }
 
 init();

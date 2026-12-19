@@ -8,7 +8,7 @@
   <title>Agent · AI Studio</title>
   <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
   <link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600&f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/app.css" />
+  <link rel="stylesheet" href="assets/css/app.css?v=5" />
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
@@ -72,15 +72,6 @@
       <div class="device__bezel">
         <div class="screen" id="screen">
 
-          <div class="statusbar" aria-hidden="true">
-            <span class="statusbar__time">9:41</span>
-            <span class="statusbar__icons">
-              <svg class="i"><use href="#i-signal"/></svg>
-              <svg class="i"><use href="#i-wifi"/></svg>
-              <svg class="i"><use href="#i-battery"/></svg>
-            </span>
-          </div>
-
           <main class="viewport" id="viewport">
 
             <!-- ─────────── CHAT ─────────── -->
@@ -89,7 +80,7 @@
                 <div class="appbar__avatar">A</div>
                 <div class="appbar__meta">
                   <h1 class="appbar__title">Agent <span class="status-dot" id="agentDot"></span></h1>
-                  <p class="appbar__sub" id="agentStatus">Claude 3.5 Sonnet · Ready</p>
+                  <p class="appbar__sub" id="agentStatus">On-device · Ready</p>
                 </div>
                 <div class="appbar__actions">
                   <button class="icon-btn" data-action="new-chat" aria-label="New chat"><svg class="i"><use href="#i-plus"/></svg></button>
@@ -120,11 +111,9 @@
                 <div class="working" id="working" hidden><span class="working__bar"></span></div>
                 <div class="suggestions" id="suggestions">
                   <button class="chip" data-prompt="Send a Telegram message to Mom saying I'll be late">Send Telegram to Mom</button>
-                  <button class="chip" data-prompt="Summarize my unread notifications">Summarize notifications</button>
-                  <button class="chip" data-prompt="Build a tiny notes app with a dark UI">Build a notes app</button>
-                  <button class="chip" data-prompt="Create a 10-second product intro animation with text and audio sync">Animate intro</button>
-                  <button class="chip" data-prompt="Open TikTok and scroll for a bit">Open TikTok</button>
                   <button class="chip" data-prompt="Set a 10 minute timer">Set a timer</button>
+                  <button class="chip" data-prompt="Open TikTok and scroll for a bit">Open TikTok</button>
+                  <button class="chip" data-prompt="Go home">Go home</button>
                   <button class="chip chip--at" id="mentionChip"><span class="chip__at">@</span> Mention an app</button>
                 </div>
                 <div class="composer-mentions" id="composerMentions" hidden></div>
@@ -183,21 +172,6 @@
                 <span class="pill pill--ghost" id="sessionPill">Idle</span>
               </header>
               <div class="scroll console">
-                <div class="screen-preview" id="screenPreview">
-                  <div class="screen-preview__head">
-                    <span class="screen-preview__app" id="previewApp">Telegram</span>
-                    <span class="screen-preview__dot"></span>
-                  </div>
-                  <div class="screen-preview__body">
-                    <div class="sp-row"><span class="sp-avatar"></span><div class="sp-lines"><span class="sp-line" style="width:64%"></span><span class="sp-line sp-line--dim" style="width:38%"></span></div></div>
-                    <div class="sp-row"><span class="sp-avatar"></span><div class="sp-lines"><span class="sp-line" style="width:72%"></span><span class="sp-line sp-line--dim" style="width:44%"></span></div></div>
-                    <div class="sp-row"><span class="sp-avatar"></span><div class="sp-lines"><span class="sp-line" style="width:52%"></span><span class="sp-line sp-line--dim" style="width:30%"></span></div></div>
-                    <div class="sp-target" id="previewTarget"><span>Send</span></div>
-                  </div>
-                  <div class="screen-preview__scan"></div>
-                  <span class="screen-preview__badge">LIVE</span>
-                </div>
-
                 <div class="action-badge">
                   <span class="action-badge__label">Current action</span>
                   <span class="action-badge__value" id="currentAction">Idle</span>
@@ -217,25 +191,24 @@
             </section>
 
             <!-- ─────────── PROVIDERS ─────────── -->
-            <section class="view" data-screen="providers" aria-label="AI providers">
+            <section class="view" data-screen="providers" aria-label="On-device runtime">
               <header class="appbar appbar--plain">
                 <div class="appbar__meta">
-                  <h1 class="appbar__title">Providers</h1>
-                  <p class="appbar__sub">Bring your own model</p>
+                  <h1 class="appbar__title">Runtime</h1>
+                  <p class="appbar__sub">On-device accessibility</p>
                 </div>
-                <button class="icon-btn" data-action="add-provider" aria-label="Add provider"><svg class="i"><use href="#i-plus"/></svg></button>
               </header>
               <div class="scroll">
                 <div class="provider-list" id="providerList"></div>
                 <div class="usage-panel">
-                  <div class="usage-panel__head"><span>This month</span><span class="usage-panel__live"><span class="live-dot"></span>Live</span></div>
+                  <div class="usage-panel__head"><span>This session</span><span class="usage-panel__live"><span class="live-dot"></span>Local</span></div>
                   <div class="usage-grid">
-                    <div><strong>128</strong><span>Requests</span></div>
-                    <div><strong>412k</strong><span>Tokens</span></div>
-                    <div><strong>$1.84</strong><span>Spend</span></div>
+                    <div><strong id="statActions">0</strong><span>Actions</span></div>
+                    <div><strong id="statTasks">0</strong><span>Tasks</span></div>
+                    <div><strong id="statApps">0</strong><span>Apps</span></div>
                   </div>
                 </div>
-                <p class="hint"><svg class="i"><use href="#i-lock"/></svg> Tokens are stored in the Android Keystore and never leave the device unencrypted.</p>
+                <p class="hint"><svg class="i"><use href="#i-shield"/></svg> The agent runs locally through Android accessibility. No cloud model is configured.</p>
               </div>
             </section>
 
@@ -249,9 +222,9 @@
               </header>
               <div class="scroll">
                 <div class="settings-group">
-                  <button class="settings-row" data-action="add-provider">
-                    <span class="settings-row__icon"><svg class="i"><use href="#i-key"/></svg></span>
-                    <span class="settings-row__text"><strong>AI provider</strong><small>Claude 3.5 Sonnet · active</small></span>
+                  <button class="settings-row" data-action="start">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                    <span class="settings-row__text"><strong>Agent mode</strong><small>On-device accessibility</small></span>
                     <svg class="i chev"><use href="#i-chevron-right"/></svg>
                   </button>
                   <button class="settings-row" data-action="permissions">
@@ -261,7 +234,7 @@
                   </button>
                   <button class="settings-row" data-action="go-console">
                     <span class="settings-row__icon"><svg class="i"><use href="#i-terminal"/></svg></span>
-                    <span class="settings-row__text"><strong>Automation</strong><small>Accessibility · Overlay · Shizuku</small></span>
+                    <span class="settings-row__text"><strong>Automation</strong><small>Accessibility · Overlay · Screen capture</small></span>
                     <svg class="i chev"><use href="#i-chevron-right"/></svg>
                   </button>
                 </div>
@@ -403,7 +376,7 @@
             <button class="tab is-active" data-tab="chat" aria-label="Chat"><svg class="i"><use href="#i-chat"/></svg><span>Chat</span></button>
             <button class="tab" data-tab="tasks" aria-label="Tasks"><svg class="i"><use href="#i-tasks"/></svg><span>Tasks</span></button>
             <button class="tab" data-tab="console" aria-label="Console"><svg class="i"><use href="#i-terminal"/></svg><span>Console</span></button>
-            <button class="tab" data-tab="providers" aria-label="Providers"><svg class="i"><use href="#i-key"/></svg><span>Providers</span></button>
+            <button class="tab" data-tab="providers" aria-label="Runtime"><svg class="i"><use href="#i-phone"/></svg><span>Runtime</span></button>
             <button class="tab" data-tab="settings" aria-label="Settings"><svg class="i"><use href="#i-sliders"/></svg><span>Settings</span></button>
           </nav>
 
@@ -458,7 +431,7 @@
     </div>
   </div>
 
-  <script src="assets/js/workflow.js"></script>
-  <script src="assets/js/app.js"></script>
+  <script src="assets/js/workflow.js?v=5"></script>
+  <script src="assets/js/app.js?v=5"></script>
 </body>
 </html>

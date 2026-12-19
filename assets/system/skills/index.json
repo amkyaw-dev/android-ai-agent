@@ -226,28 +226,6 @@
         "get_ui_tree"
       ],
       "risk": "confirm-toggle"
-    },
-    {
-      "id": "animation",
-      "name": "Animation Script",
-      "description": "Plan scenes, timelines, keyframes, transitions, and voice synchronization.",
-      "file": "assets/system/skills/animation.md",
-      "apps": [
-        "motion"
-      ],
-      "permissions": [
-        "accessibility"
-      ],
-      "tools": [
-        "open_app",
-        "create_scene",
-        "set_timeline",
-        "add_keyframes",
-        "sync_audio",
-        "preview_animation",
-        "read_screen"
-      ],
-      "risk": "low"
     }
   ]
 }

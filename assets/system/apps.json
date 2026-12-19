@@ -196,22 +196,6 @@
         "settings"
       ],
       "installed": true
-    },
-    {
-      "id": "motion",
-      "name": "Motion",
-      "mention": "Motion",
-      "package": "dev.agent.motion",
-      "glyph": "play",
-      "category": "Creative",
-      "description": "Build scene-based animation scripts with keyframes, transitions, and audio sync.",
-      "permissions": [
-        "accessibility"
-      ],
-      "skills": [
-        "animation"
-      ],
-      "installed": true
     }
   ]
 }

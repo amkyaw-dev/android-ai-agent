@@ -1,64 +1,185 @@
-# Android AI Agent
+<p align="center">
+  <img src="docs/screenshots/app-icon.png" width="84" alt="Android AI Agent icon" />
+</p>
 
-A black-and-gray "AI Studio" prototype of an Android AI agent. The web UI runs in a native Android WebView shell, and an AccessibilityService performs real on-device actions.
+<h1 align="center">Android AI Agent</h1>
+
+<p align="center">
+  <b>Real on-device actions · live screen share · live script · floating bot</b><br/>
+  A native Android agent that opens apps, taps, types, swipes, and finishes multi-step tasks through Android accessibility.
+</p>
+
+<p align="center">
+  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?logo=android&logoColor=white" />
+  <img alt="API 26+" src="https://img.shields.io/badge/API-26%2B-6ee7ff" />
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-f0a060" />
+  <img alt="No cloud model" src="https://img.shields.io/badge/Cloud-none-8ef0c0" />
+  <img alt="Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue" />
+</p>
+
+> **Real actions only — no demo mode.**  
+> The app never simulates a run. If Android accessibility is not enabled, the agent stops and shows setup instructions instead of faking taps or results. Every step in the Chat Body is a real accessibility action or a real failure that asks for help.
+
+<p align="center">
+  <img src="docs/screenshots/03-native-run.png" width="300" alt="Live on-device run with screen share, live script, and floating bot" />
+</p>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-chat.png" width="210" alt="Chat and starter commands" /><br/><sub><b>Chat</b> — real starter commands</sub></td>
+    <td align="center"><img src="docs/screenshots/02-mention.png" width="210" alt="Mention an installed app" /><br/><sub><b>@ mention</b> — call an installed app</sub></td>
+    <td align="center"><img src="docs/screenshots/07-runtime.png" width="210" alt="On-device runtime" /><br/><sub><b>Runtime</b> — local, no cloud model</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/03-native-run.png" width="210" alt="Live run with screen share and live script" /><br/><sub><b>Live run</b> — screen share + script</sub></td>
+    <td align="center"><img src="docs/screenshots/04-confirm.png" width="210" alt="Confirmation before sending" /><br/><sub><b>Confirm</b> — asks before sending</sub></td>
+    <td align="center"><img src="docs/screenshots/06-live-script.png" width="210" alt="Completed live script" /><br/><sub><b>Live script</b> — every step, live</sub></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Screenshots captured from the Android shell at 430 × 932.</sub></p>
 
 ## What it does
 
-- Chat UI with `@` mentions, skills, automation run panel, preview sheets, and an app-builder demo.
-- On-device agent: open apps, tap by text, type, swipe, global back/home, and set timers through Android accessibility.
-- Screen-share preview in the Chat Body (Android 11+ accessibility screenshot).
-- Tiny 30dp floating bot bubble (uploaded Android-head icon) over other apps.
-- Animated arrow overlay pointing at the target of a tap.
-- If a step cannot be completed, the agent asks the user and continues with the remaining steps.
-- Real-time live script in the Chat Body, streamed as each action runs.
+| Area | Behaviour |
+| --- | --- |
+| **Real app control** | Opens apps by package, finds nodes by text, taps, types, swipes, presses home/back, and sets timers through `AccessibilityService`. |
+| **Screen awareness** | Reads the live accessibility tree and captures screen frames for the Chat Body preview. |
+| **Live script** | The Chat Body shows each action as it happens: `open Telegram`, `tap "Mom"`, `type "I'll be late"`, `tap "Send"`. |
+| **Screen share** | A live on-device frame appears above the chat while the agent works (Android 11+). |
+| **Floating bot** | A small floating icon (the uploaded Android-head icon) appears over other apps; the service draws tap arrows on the target. |
+| **Confirm before send** | Messages, sends, and other sensitive steps pause for an explicit **Send / Allow** confirmation. |
+| **Ask, don't fake** | If a step needs a permission, a missing app, or manual input, the agent shows a toast, asks in chat, and continues the remaining steps. |
+| **No cloud model** | The runtime is local. There is no API key, no token spend, and no simulated LLM provider. |
+| **@ mention** | Type `@` in the composer to scope a request to an installed app and its Skill.md. |
 
-## Web preview
+## Architecture
 
-```bash
-cd /workspace/project
-python3 -m http.server 12000 --bind 0.0.0.0
+```mermaid
+flowchart LR
+  UI["Chat UI<br/>index.html + app.js"] -->|JS bridge| B["AgentBridge.java"]
+  B --> S["AgentAccessibilityService.java"]
+  S -->|AccessibilityNodeInfo + gestures| A["Other apps"]
+  S -->|TYPE_ACCESSIBILITY_OVERLAY| O["Floating bot + arrows"]
+  S -->|takeScreenshot| F["Screen frames"]
+  F --> UI
+  S -->|step result JSON| UI
 ```
 
-Open `http://localhost:12000/`.
+The UI is a WebView with a black-and-gray "AI Studio smooth" theme. `AgentBridge.java` exposes a small JavaScript API (`execute`, `getScreenFrame`, `showFloatingIcon`, `openAccessibilitySettings`). `AgentAccessibilityService.java` performs the actions on the main thread and returns `{ ok, message, needsUser }`.
 
-Useful deep links:
+## How a step runs
 
-- `?demo=telegram|notifications|tiktok|timer|build|animation`
-- `?slow=1`
-- `?mockNative=1` — browser mock of the Android bridge (screen-share card, live script, floating bubble, arrow)
-- `?native=1` — hides the desktop phone bezel for the Android WebView
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant UI as Chat UI
+  participant B as AgentBridge
+  participant S as AccessibilityService
+  participant A as Target app
+  U->>UI: open Telegram / tap Mom
+  UI->>B: AndroidAgent.execute(tool, args)
+  B->>S: run on main thread
+  S->>A: performAction / dispatchGesture
+  S-->>B: { ok, message, needsUser }
+  B-->>UI: JSON result
+  UI->>UI: append live-script line + screen frame
+  alt needs user
+    S-->>U: toast + chat prompt
+    UI->>UI: continue remaining steps
+  end
+```
 
-## Android build
+## Quick start
 
-The project uses JDK 21, Android SDK 35, and Gradle 8.9.
+### Web UI preview
+
+```bash
+python3 -m http.server 12000
+# open http://localhost:12000/?native=1
+```
+
+The browser preview is the same UI. It cannot execute Android actions, so it shows the **On-device control is not ready** message instead of simulating a run.
+
+### Build the Android app
+
+Requirements: **JDK 21**, **Android SDK 35**, **Gradle 8.9**.
 
 ```bash
 cd android
-export ANDROID_HOME=/home/openhands/android-sdk
-export ANDROID_SDK_ROOT=$ANDROID_HOME
-export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-export PATH=/home/openhands/gradle-8.9/bin:$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH
-gradle assembleDebug --no-daemon
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}"
+gradle assembleDebug
 ```
 
-APK: `android/app/build/outputs/apk/debug/app-debug.apk` (package `dev.agent.prototype`, minSdk 26, targetSdk 35).
+The APK is written to:
 
-`syncWebAssets` copies `index.html` and `assets/**` into the APK before `preBuild`.
+```text
+android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+This repository does not include a Gradle wrapper, so use your installed `gradle` (8.9) or generate a wrapper first.
 
 ## On-device setup
 
-1. Install the APK and open **Agent**.
-2. Tap **Enable** on the **On-device control** banner.
-3. Enable **Agent** under Android Accessibility settings.
-4. Return to Agent and run a command, for example `open Telegram` or `tap Mom`.
-5. While a run is active, the small bot bubble appears over other apps. Tap it to return to the chat.
-6. The Chat Body shows the screen-share preview and the live script. If a step needs help, a toast and chat message explain what to do; the rest continues.
+1. Install the debug APK (allow **Install unknown apps** for your file manager).
+2. Open **Agent** and tap **On-device control → Enable**.
+3. In **Settings → Accessibility**, enable **Agent**.
+4. Allow **Display over other apps** so the floating bot and kill switch can appear.
+5. On Android 11+, accept the screen-capture prompt when the first run starts.
+6. Try a command. The floating bot appears, the Chat Body shows screen share and the live script, and the agent asks before sending.
 
-Screen share uses `AccessibilityService.takeScreenshot()` and requires Android 11+. It does not use MediaProjection or a screen-capture permission dialog.
+The floating bubble and the **STOP** control are the kill switch. Stopping a run cancels the remaining steps immediately.
 
-## Limitations
+## Supported commands
 
-- The planner is a deterministic prototype. Connect an LLM for open-ended commands.
-- Notification reading is not implemented; the agent asks the user to check manually.
-- Accessibility labels vary by app; some steps may need manual help.
-- This is a debug APK. Accessibility, overlay, and screen capture require policy review before Play Store distribution.
+| Say this | What the agent does |
+| --- | --- |
+| `Open Telegram` | Launches the app by package through accessibility. |
+| `Tap Mom` | Finds the node whose text is “Mom” and taps it. |
+| `Type I'll be late` | Types into the focused field. |
+| `Scroll up` / `Go home` / `Go back` | Dispatches the gesture or global action. |
+| `Set a 10 minute timer` | Opens Clock and starts a real timer. |
+| `What's on the screen` | Reads the accessibility tree and reports. |
+| `Send a Telegram message to Mom saying I'll be late` | Runs the real Telegram flow and asks for confirmation before **Send**. |
+| `@Telegram open chats` | Scopes the request to Telegram and its skill manifest. |
+
+`Summarize my notifications` is intentionally honest: notification access is not implemented in this build, so the agent asks you to check notifications manually instead of inventing a summary.
+
+## Project structure
+
+```text
+index.html                         Chat UI shell
+assets/
+  css/app.css                      Black & gray theme, live script, screen share
+  js/app.js                        Chat, command planner, native bridge calls
+  js/workflow.js                   Run-panel animation
+  icon/agent-icon.png              Uploaded launcher / floating-bot icon
+  system/apps.json                 Installed-app registry
+  system/permissions.json          Permission catalog
+  system/skills/*.md               App-specific skill manifests
+android/
+  app/src/main/java/dev/agent/prototype/
+    MainActivity.java              WebView + bridge registration
+    AgentBridge.java               @JavascriptInterface surface
+    AgentAccessibilityService.java Accessibility actions, overlay, screen capture
+  app/src/main/res/                Launcher icon, themes, strings
+docs/screenshots/                  README screenshots
+```
+
+## Safety and limitations
+
+- **Powerful permissions.** Accessibility, overlay, and screen capture can control other apps. Enable them only on a device you own and understand.
+- **Prototype, not production.** This is a debug APK and a focused prototype; it has not been hardened for the Play Store or for untrusted third-party apps.
+- **No LLM planner.** Commands are mapped by a deterministic planner. Unsupported requests ask for a supported command; they are not guessed.
+- **No notification listener.** Notification summaries are not implemented.
+- **OEM differences.** Some manufacturers restrict `takeScreenshot` or accessibility gestures. If a step cannot run, the agent asks you to do it manually and continues.
+- **No demo mode.** There are no hidden demo links, mock bridge, simulated taps, or fake task history in the app.
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE).
+
+The launcher and floating-bot icon use the image supplied for this project. The UI uses Clash Display and Satoshi from Fontshare.
