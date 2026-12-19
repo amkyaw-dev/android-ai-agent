@@ -1470,18 +1470,6 @@ async function runAgent(prompt) {
   setAgentStatus('Working…');
   $('#suggestions').hidden = true;
 
-  if (!hasNative()) {
-    const assistant = addAssistantMessage();
-    assistant.addBubble('On-device control is not ready. Open Agent on Android, enable Agent in Accessibility settings, then try again.');
-    assistant.addMeta(shortTime());
-    state.running = false;
-    setWorking(false);
-    setAgentStatus('Ready');
-    $('#suggestions').hidden = false;
-    toast('Enable on-device control');
-    return;
-  }
-
   let plan = null;
   const activeProvider = state.providers.find((p) => p.active && p.kind !== 'on-device');
   if (activeProvider) {
@@ -1493,6 +1481,25 @@ async function runAgent(prompt) {
       toast(`Provider failed: ${err.message}`);
     }
   }
+
+  if (!hasNative()) {
+    const assistant = addAssistantMessage();
+    if (plan) {
+      const lines = (plan.steps || []).map((step) => `• ${step.tool} ${step.args || ''}`).join('\n');
+      assistant.addBubble(`Planned with ${activeProvider.name}:\n${lines || '• no steps'}\n\n${plan.final || ''}\n\nEnable on-device control to run this plan.`);
+      toast('Plan ready — enable on-device control to run');
+    } else {
+      assistant.addBubble('On-device control is not ready. Open Agent on Android, enable Agent in Accessibility settings, then try again.');
+      toast('Enable on-device control');
+    }
+    assistant.addMeta(shortTime());
+    state.running = false;
+    setWorking(false);
+    setAgentStatus('Ready');
+    $('#suggestions').hidden = false;
+    return;
+  }
+
   if (!plan) plan = buildPlan(prompt);
   if (plan.blocked) {
     const assistant = addAssistantMessage();
