@@ -269,7 +269,7 @@ function addAssistantMessage() {
   const msg = document.createElement('article');
   msg.className = 'msg msg--assistant';
   msg.innerHTML = `
-    <div class="msg__avatar">A</div>
+    <div class="msg__avatar"><img src="assets/icon/agent-icon.png" alt="" /></div>
     <div class="msg__body"><div class="msg__stack"></div></div>`;
   const stack = msg.querySelector('.msg__stack');
   $('#messageStream').appendChild(msg);

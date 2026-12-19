@@ -182,4 +182,4 @@ docs/screenshots/                  README screenshots
 
 Apache License 2.0 — see [LICENSE](LICENSE).
 
-The launcher and floating-bot icon use the image supplied for this project. The UI uses Clash Display and Satoshi from Fontshare.
+The launcher, adaptive/round icon, app header, assistant avatar, and floating bot use the image supplied for this project. The UI uses Clash Display and Satoshi from Fontshare.
