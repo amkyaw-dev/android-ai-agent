@@ -3048,8 +3048,6 @@ function greet() {
 }
 
 async function init() {
-  await loadSystem();
-  await loadProviders();
   renderTasks();
   updatePermissionBadge();
 
@@ -3131,6 +3129,13 @@ async function init() {
     openMentionMenu(mention);
   }
 
+  loadSystem()
+    .then(() => {
+      renderStartPage();
+      renderComposerMentions();
+    })
+    .catch(() => {});
+  loadProviders().catch(() => {});
 }
 
 init();

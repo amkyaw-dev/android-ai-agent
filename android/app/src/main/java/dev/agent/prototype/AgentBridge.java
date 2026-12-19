@@ -22,18 +22,23 @@ public class AgentBridge {
   private final Context context;
   private final WebView web;
   private final Handler main = new Handler(Looper.getMainLooper());
-  private final ProviderStore providerStore;
+  private volatile ProviderStore providerStore;
   private final ProviderClient providerClient = new ProviderClient();
 
   public AgentBridge(Context context, WebView web) {
     this.context = context;
     this.web = web;
-    ProviderStore store = null;
-    try {
-      store = new ProviderStore(context);
-    } catch (Exception ignored) {
+  }
+
+  private synchronized ProviderStore providerStore() {
+    if (providerStore == null) {
+      try {
+        providerStore = new ProviderStore(context);
+      } catch (Exception ignored) {
+        providerStore = null;
+      }
     }
-    this.providerStore = store;
+    return providerStore;
   }
 
   @JavascriptInterface
@@ -202,12 +207,13 @@ public class AgentBridge {
 
   @JavascriptInterface
   public String listProviders() {
-    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    ProviderStore store = providerStore();
+    if (store == null) return providerError("Secure provider storage is unavailable");
     try {
       JSONObject out = new JSONObject();
       out.put("ok", true);
-      out.put("providers", providerStore.list());
-      out.put("active", providerStore.activeId());
+      out.put("providers", store.list());
+      out.put("active", store.activeId());
       return out.toString();
     } catch (Exception e) {
       return providerError(e.getMessage());
@@ -216,9 +222,10 @@ public class AgentBridge {
 
   @JavascriptInterface
   public String saveProvider(String json) {
-    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    ProviderStore store = providerStore();
+    if (store == null) return providerError("Secure provider storage is unavailable");
     try {
-      JSONObject provider = providerStore.save(new JSONObject(json));
+      JSONObject provider = store.save(new JSONObject(json));
       if (provider == null) return providerError("Could not save provider");
       JSONObject out = new JSONObject();
       out.put("ok", true);
@@ -231,11 +238,12 @@ public class AgentBridge {
 
   @JavascriptInterface
   public String deleteProvider(String id) {
-    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    ProviderStore store = providerStore();
+    if (store == null) return providerError("Secure provider storage is unavailable");
     try {
       JSONObject out = new JSONObject();
       out.put("ok", true);
-      out.put("removed", providerStore.delete(id));
+      out.put("removed", store.delete(id));
       return out.toString();
     } catch (Exception e) {
       return providerError(e.getMessage());
@@ -244,9 +252,10 @@ public class AgentBridge {
 
   @JavascriptInterface
   public String setActiveProvider(String id) {
-    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    ProviderStore store = providerStore();
+    if (store == null) return providerError("Secure provider storage is unavailable");
     try {
-      providerStore.setActive(id);
+      store.setActive(id);
       JSONObject out = new JSONObject();
       out.put("ok", true);
       return out.toString();
@@ -257,12 +266,13 @@ public class AgentBridge {
 
   @JavascriptInterface
   public String testProvider(String json) {
-    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    ProviderStore store = providerStore();
+    if (store == null) return providerError("Secure provider storage is unavailable");
     try {
       JSONObject provider = new JSONObject(json);
       String key = provider.optString("key", "");
       if (key.isEmpty()) {
-        JSONObject stored = providerStore.get(provider.optString("id", ""));
+        JSONObject stored = store.get(provider.optString("id", ""));
         if (stored != null) key = stored.optString("key", "");
       }
       return providerClient.test(provider, key).toString();
@@ -273,10 +283,11 @@ public class AgentBridge {
 
   @JavascriptInterface
   public String plan(String prompt, String toolsJson, String providerId) {
-    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    ProviderStore store = providerStore();
+    if (store == null) return providerError("Secure provider storage is unavailable");
     try {
-      String id = providerId == null || providerId.isEmpty() ? providerStore.activeId() : providerId;
-      JSONObject provider = providerStore.get(id);
+      String id = providerId == null || providerId.isEmpty() ? store.activeId() : providerId;
+      JSONObject provider = store.get(id);
       if (provider == null) return providerError("Select an AI provider first");
       String key = provider.optString("key", "");
       String kind = provider.optString("kind", "openai");
