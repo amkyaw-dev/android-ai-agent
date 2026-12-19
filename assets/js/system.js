@@ -9,10 +9,6 @@ Ask before sending, deleting, paying, calling, or installing.
 Never bypass passwords, OTP, payments, or Android permission prompts.
 Remember the conversation and resolve "it / that app / continue / အဲဒါ / ဆက်လုပ်" from history.`;
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 async function observe() {
   try {
     if (!hasBridge('observe')) return { ok: false, error: 'On-device observation is unavailable.' };
