@@ -160,6 +160,9 @@ async function runSystemAgent(prompt) {
   memory.current_goal = prompt;
   memory.task_status = 'active';
   let finalText = '';
+  let outcome = 'failed';
+  let needsUser = false;
+  const startedAt = Date.now();
   try {
     for (let i = 0; i < 12; i++) {
       if (state.killed || state.runToken !== token) {
@@ -188,11 +191,13 @@ async function runSystemAgent(prompt) {
       const action = next.action || {};
       const type = action.type || '';
       if (type === 'done') {
+        outcome = 'success';
         finalText = action.message || next.observation || 'Done.';
         live.step('done', finalText);
         break;
       }
       if (type === 'ask_user') {
+        needsUser = true;
         finalText = action.message || '...';
         live.step('ask', finalText);
         break;
@@ -220,6 +225,8 @@ async function runSystemAgent(prompt) {
         memory.selected_application = action.app || action.package || memory.selected_application;
       }
       if (!result.ok && result.needsUser) {
+        needsUser = true;
+        outcome = 'needs_user';
         finalText = result.message || 'I need you to continue manually.';
         break;
       }
@@ -228,8 +235,24 @@ async function runSystemAgent(prompt) {
   } finally {
     if (finalText) assistant.addBubble(finalText);
     live.finish(finalText ? 'done' : 'stopped');
+    const status = state.killed ? 'cancelled' : needsUser ? 'needs_user' : outcome;
+    const record = {
+      id: `t-${Date.now()}`,
+      title: prompt,
+      status,
+      at: shortTime(),
+      duration: `${Math.max(1, Math.round((Date.now() - startedAt) / 1000))}s`,
+      cost: 0,
+      steps: task.completed_steps.map((item) => ({
+        name: item.action.type,
+        status: item.result && item.result.ok ? 'done' : 'failed',
+      })),
+      startedAt,
+    };
+    state.tasks.unshift(record);
+    renderTasks();
     memory.completed_steps = task.completed_steps;
-    memory.task_status = finalText ? 'done' : 'active';
+    memory.task_status = status;
     saveAgentMemory(memory);
     saveChatHistory();
     state.running = false;

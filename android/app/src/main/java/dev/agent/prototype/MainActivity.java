@@ -75,6 +75,14 @@ public class MainActivity extends Activity {
   }
 
   @Override
+  protected void onResume() {
+    super.onResume();
+    if (web != null) {
+      web.evaluateJavascript("typeof setupNativeBanner === 'function' && setupNativeBanner()", null);
+    }
+  }
+
+  @Override
   protected void onDestroy() {
     if (web != null) {
       web.destroy();

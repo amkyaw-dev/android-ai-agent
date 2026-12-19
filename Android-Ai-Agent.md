@@ -1242,3 +1242,24 @@ Module တစ်ခု ပြီးမြောက်ဖို့ အောက�
 
 Build Android Application with Kotlin ၏ နောက်ဆုံးထွက် SDK ဗားရှင်းမှာ 2.5.0 ဖြစ်ပါသည်။
 smooth android application system , really working Agent Application . upload project to github and public releases applications 
+---
+
+## Implementation status — feature/advanced-human-screen-control
+
+### Implemented in this branch
+
+- Accessibility state split: enabled, connected, operational.
+- Direct service execution without a main-thread round trip; gesture callbacks for tap, swipe, and long-press.
+- App launch verification against the current foreground package.
+- Dynamic launchable-app registry from PackageManager.
+- Task outcomes: success, failed, needs_user, cancelled.
+- `open_app` / `open_url` work without accessibility; taps, typing, and swipes require it.
+- Unit tests and instrumentation smoke tests added; CI workflow builds signed APK and AAB from secrets.
+
+### Not implemented yet (no fake claims)
+
+- Phase 3 screenshot computer vision (button/icon detection).
+- Optional Shizuku, Agent IME, notification listener, and usage access.
+- On-device instrumentation execution for Xiaomi, Samsung, and stock profiles (no device in the build sandbox).
+
+See `TEST_REPORT.md` for actual results and `README.md` for permissions.

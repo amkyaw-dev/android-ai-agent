@@ -256,3 +256,41 @@ docs/screenshots/                  README screenshots
 Apache License 2.0 — see [LICENSE](LICENSE).
 
 The launcher, adaptive/round icon, app header, assistant avatar, and floating bot use the image supplied for this project. The UI uses Clash Display and Satoshi from Fontshare.
+
+## Native control engine (feature/advanced-human-screen-control)
+
+This branch fixes the native layer, not only the UI.
+
+- Accessibility state is split into **enabled**, **connected**, and **operational**.
+- Tap, swipe, long-press, and double-tap return the real gesture completion result.
+- App launch is verified against the foreground package; `verified: true` is reported only after the check.
+- Installed launchable applications are discovered from the device, not limited to a hardcoded list.
+- Task records report `success`, `failed`, `needs_user`, or `cancelled`.
+- `open_app` and `open_url` work without accessibility; taps, typing, and swipes require it.
+
+### Permissions
+
+| Permission | Why |
+| --- | --- |
+| Accessibility service | Read the UI tree and perform gestures. |
+| Display over other apps | Floating Agent bubble and kill switch. |
+| Notifications | Background run status and stop action. |
+| Alarm & reminders | Set timers without opening the clock UI. |
+| Screen capture (MediaProjection) | Optional live screen preview. |
+
+### Build
+
+```bash
+cd android
+ANDROID_KEYSTORE_PATH=/path/to/release.jks \
+ANDROID_KEYSTORE_PASSWORD=... \
+ANDROID_KEY_ALIAS=... \
+ANDROID_KEY_PASSWORD=... \
+gradle testDebugUnitTest assembleRelease bundleRelease
+```
+
+Signing keys and API credentials are never committed. The GitHub Actions workflow reads them from repository secrets.
+
+### Limitations
+
+See `TEST_REPORT.md`. Optional Shizuku, Agent IME, notification listener, usage access, and Phase 3 computer vision are not claimed as implemented.

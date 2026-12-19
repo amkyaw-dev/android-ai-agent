@@ -1,6 +1,7 @@
 package dev.agent.prototype;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.accessibilityservice.GestureDescription;
 import android.provider.AlarmClock;
 import android.content.Intent;
@@ -40,6 +41,8 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class AgentAccessibilityService extends AccessibilityService {
   private static AgentAccessibilityService instance;
@@ -52,6 +55,7 @@ public class AgentAccessibilityService extends AccessibilityService {
   private volatile String lastFrame = "";
   private volatile boolean screenSharing = false;
   private boolean capturing = false;
+  private volatile long lastEventAt = 0L;
 
   public static AgentAccessibilityService getInstance() {
     return instance;
@@ -61,11 +65,23 @@ public class AgentAccessibilityService extends AccessibilityService {
   protected void onServiceConnected() {
     super.onServiceConnected();
     instance = this;
+    lastEventAt = System.currentTimeMillis();
     windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+    AccessibilityServiceInfo info = getServiceInfo();
+    if (info != null) {
+      info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+          | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+          | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
+      info.eventTypes = AccessibilityEvent.TYPES_ALL_MASK;
+      info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC;
+      info.notificationTimeout = 100;
+      setServiceInfo(info);
+    }
   }
 
   @Override
   public void onAccessibilityEvent(AccessibilityEvent event) {
+    lastEventAt = System.currentTimeMillis();
   }
 
   @Override
@@ -229,8 +245,7 @@ public class AgentAccessibilityService extends AccessibilityService {
     }
     Path path = new Path();
     path.moveTo(x, y);
-    GestureDescription.StrokeDescription stroke = new GestureDescription.StrokeDescription(path, 0, 80);
-    boolean ok = dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(), null, null);
+    boolean ok = gesture(path, 80);
     out.put("ok", ok);
     out.put("message", ok ? "Tapped the screen" : "I could not tap the screen. Please tap it manually — I will continue with the rest.");
     out.put("needsUser", !ok);
@@ -264,8 +279,7 @@ public class AgentAccessibilityService extends AccessibilityService {
     Path path = new Path();
     path.moveTo(x1, y1);
     path.lineTo(x2, y2);
-    GestureDescription.StrokeDescription stroke = new GestureDescription.StrokeDescription(path, 0, 320);
-    boolean ok = dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(), null, null);
+    boolean ok = gesture(path, 320);
     out.put("ok", ok);
     out.put("message", ok ? "Swiped " + direction : "I could not swipe. Please scroll manually — I will continue with the rest.");
     out.put("needsUser", !ok);
@@ -455,6 +469,44 @@ public class AgentAccessibilityService extends AccessibilityService {
     }
   }
 
+  public boolean isOperational() {
+    return lastEventAt > 0L && (System.currentTimeMillis() - lastEventAt) < 30000L;
+  }
+
+  public String getForegroundPackage() {
+    AccessibilityNodeInfo root = getRootInActiveWindow();
+    if (root == null || root.getPackageName() == null) return "";
+    return root.getPackageName().toString();
+  }
+
+  private boolean gesture(Path path, long duration) {
+    final boolean[] completed = new boolean[1];
+    final CountDownLatch latch = new CountDownLatch(1);
+    GestureDescription.StrokeDescription stroke =
+        new GestureDescription.StrokeDescription(path, 0, duration);
+    boolean dispatched = dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(),
+        new GestureResultCallback() {
+          @Override
+          public void onCompleted(GestureDescription gestureDescription) {
+            completed[0] = true;
+            latch.countDown();
+          }
+
+          @Override
+          public void onCancelled(GestureDescription gestureDescription) {
+            completed[0] = false;
+            latch.countDown();
+          }
+        }, handler);
+    if (!dispatched) return false;
+    try {
+      latch.await(2, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    return completed[0];
+  }
+
   private JSONArray collectTree(AccessibilityNodeInfo node, int depth) throws Exception {
     JSONArray nodes = new JSONArray();
     if (node == null || depth > 20 || nodes.length() >= 200) return nodes;
@@ -488,9 +540,7 @@ public class AgentAccessibilityService extends AccessibilityService {
     if (point == null) return needsUser(out, "I need a target to long-press.");
     Path path = new Path();
     path.moveTo(point[0], point[1]);
-    GestureDescription.StrokeDescription stroke =
-        new GestureDescription.StrokeDescription(path, 0, 700);
-    boolean ok = dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(), null, null);
+    boolean ok = gesture(path, 700);
     out.put("ok", ok);
     out.put("needsUser", !ok);
     out.put("message", ok ? "Long-pressed the target" : "I could not long-press. Please do it manually.");
@@ -538,6 +588,7 @@ public class AgentAccessibilityService extends AccessibilityService {
     if (focus == null || !focus.isEditable()) {
       return needsUser(out, "I could not find a text field to clear.");
     }
+    focus.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
     Bundle bundle = new Bundle();
     bundle.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
     boolean ok = focus.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundle);

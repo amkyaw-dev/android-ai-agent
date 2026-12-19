@@ -15,6 +15,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.List;
@@ -46,7 +47,13 @@ public class AgentBridge {
 
   @JavascriptInterface
   public boolean isReady() {
-    return AgentAccessibilityService.getInstance() != null || accessibilityEnabled();
+    return isOperational();
+  }
+
+  @JavascriptInterface
+  public boolean isOperational() {
+    AgentAccessibilityService service = AgentAccessibilityService.getInstance();
+    return service != null && service.isOperational();
   }
 
   @JavascriptInterface
@@ -99,7 +106,13 @@ public class AgentBridge {
 
   @JavascriptInterface
   public void openAccessibilitySettings() {
-    Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+    Intent intent;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      intent = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS",
+          Uri.parse("package:" + context.getPackageName()));
+    } else {
+      intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+    }
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     context.startActivity(intent);
   }
@@ -127,37 +140,19 @@ public class AgentBridge {
           : "Accessibility is off. Enable Agent in Settings, then try again. I will continue with the rest.";
       return "{\"ok\":false,\"needsUser\":true,\"message\":\"" + message + "\"}";
     }
-    final AgentAccessibilityService activeService = service;
-    final String[] result = new String[1];
-    final CountDownLatch latch = new CountDownLatch(1);
-    main.post(() -> {
-      result[0] = activeService.execute(tool, args);
-      latch.countDown();
-    });
     try {
-      latch.await(3, TimeUnit.SECONDS);
-    } catch (InterruptedException ignored) {
+      return service.execute(tool, args == null || args.trim().isEmpty() ? "{}" : args);
+    } catch (Exception e) {
+      return needsUser("The on-device action failed: "
+          + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
     }
-    return result[0] != null
-        ? result[0]
-        : "{\"ok\":false,\"needsUser\":true,\"message\":\"The on-device action timed out. Please do it manually; I will continue with the rest.\"}";
   }
 
   @JavascriptInterface
   public String observe() {
     AgentAccessibilityService service = AgentAccessibilityService.getInstance();
     if (service == null) return "{\"ok\":false,\"error\":\"Accessibility is not connected\"}";
-    final String[] result = new String[1];
-    final CountDownLatch latch = new CountDownLatch(1);
-    main.post(() -> {
-      result[0] = service.observe();
-      latch.countDown();
-    });
-    try {
-      latch.await(5, TimeUnit.SECONDS);
-    } catch (InterruptedException ignored) {
-    }
-    return result[0] != null ? result[0] : "{\"ok\":false,\"error\":\"Observation timed out\"}";
+    return service.observe();
   }
 
   @JavascriptInterface
@@ -174,17 +169,7 @@ public class AgentBridge {
     if (service == null) return "{\"ok\":false,\"message\":\"Accessibility is not connected\"}";
     try {
       final JSONObject action = new JSONObject(json);
-      final String[] result = new String[1];
-      final CountDownLatch latch = new CountDownLatch(1);
-      main.post(() -> {
-        result[0] = service.executeAction(action);
-        latch.countDown();
-      });
-      try {
-        latch.await(6, TimeUnit.SECONDS);
-      } catch (InterruptedException ignored) {
-      }
-      return result[0] != null ? result[0] : "{\"ok\":false,\"message\":\"Action timed out\"}";
+      return service.executeAction(action);
     } catch (Exception e) {
       return providerError(e.getMessage());
     }
@@ -272,9 +257,25 @@ public class AgentBridge {
       }
       launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
       context.startActivity(launch);
+      boolean verified = false;
+      for (int i = 0; i < 20; i++) {
+        try {
+          Thread.sleep(100);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          break;
+        }
+        if (pkg.equals(foregroundPackage())) {
+          verified = true;
+          break;
+        }
+      }
       JSONObject out = new JSONObject();
       out.put("ok", true);
-      out.put("message", "Opened " + (name.isEmpty() ? pkg : name));
+      out.put("verified", verified);
+      out.put("package", pkg);
+      out.put("message", "Opened " + (name.isEmpty() ? pkg : name)
+          + (verified ? " · verified" : " · launched"));
       return out.toString();
     } catch (Exception e) {
       return needsUser("I could not open that app. " + (e.getMessage() == null ? "" : e.getMessage()));
@@ -325,6 +326,33 @@ public class AgentBridge {
       return out.toString();
     } catch (Exception e) {
       return "{\"ok\":false,\"needsUser\":true,\"message\":\"Could not open the app.\"}";
+    }
+  }
+
+  private String foregroundPackage() {
+    AgentAccessibilityService service = AgentAccessibilityService.getInstance();
+    return service == null ? "" : service.getForegroundPackage();
+  }
+
+  @JavascriptInterface
+  public String listLaunchableApps() {
+    try {
+      PackageManager pm = context.getPackageManager();
+      Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+      java.util.List<ResolveInfo> apps = pm.queryIntentActivities(main, 0);
+      JSONArray out = new JSONArray();
+      for (ResolveInfo info : apps) {
+        JSONObject app = new JSONObject();
+        app.put("name", info.loadLabel(pm).toString());
+        app.put("package", info.activityInfo.packageName);
+        out.put(app);
+      }
+      JSONObject result = new JSONObject();
+      result.put("ok", true);
+      result.put("apps", out);
+      return result.toString();
+    } catch (Exception e) {
+      return providerError(e.getMessage());
     }
   }
 

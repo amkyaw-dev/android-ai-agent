@@ -976,6 +976,36 @@ function clearAgentMemory() {
   toast('Memory cleared');
 }
 
+async function loadNativeApps() {
+  if (!hasBridge('listLaunchableApps')) return;
+  try {
+    const res = JSON.parse(window.AndroidAgent.listLaunchableApps() || '{}');
+    if (!res.ok || !Array.isArray(res.apps)) return;
+    const seen = new Set(state.apps.map((app) => app.package));
+    res.apps.forEach((app) => {
+      if (!app.package || seen.has(app.package)) return;
+      state.apps.push({
+        id: app.package,
+        name: app.name || app.package,
+        mention: app.name || app.package,
+        package: app.package,
+        glyph: 'grid',
+        category: 'Installed',
+        description: 'Installed app',
+        permissions: ['accessibility'],
+        skills: [],
+        installed: true,
+        allowed: true,
+      });
+      seen.add(app.package);
+    });
+    renderStartPage();
+    renderComposerMentions();
+  } catch (err) {
+    // native registry unavailable
+  }
+}
+
 async function loadDeviceProfile() {
   try {
     state.device = hasBridge('getDeviceProfile')
@@ -1535,17 +1565,23 @@ function setupNativeBanner() {
   const isConnected = () => window.AndroidAgent.isConnected
     ? window.AndroidAgent.isConnected()
     : isEnabled();
+  const isOperational = () => window.AndroidAgent.isOperational
+    ? window.AndroidAgent.isOperational()
+    : isConnected();
   const update = () => {
     const enabled = isEnabled();
     const connected = isConnected();
-    banner.classList.toggle('is-ready', connected);
-    text.textContent = connected
-      ? 'Accessibility ready · screen share + floating bubble'
-      : enabled
-        ? 'Accessibility enabled · connecting…'
-        : 'Accessibility off · enable to control apps';
-    btn.textContent = connected ? 'Bubble' : enabled ? 'Connecting…' : 'Enable';
-    btn.disabled = enabled && !connected;
+    const operational = isOperational();
+    banner.classList.toggle('is-ready', operational);
+    text.textContent = operational
+      ? 'Accessibility ready · screen control active'
+      : connected
+        ? 'Accessibility connected · verifying…'
+        : enabled
+          ? 'Accessibility enabled · connecting…'
+          : 'Accessibility off · enable to control apps';
+    btn.textContent = operational ? 'Bubble' : enabled ? 'Connecting…' : 'Enable';
+    btn.disabled = enabled && !operational;
   };
   btn.addEventListener('click', () => {
     const enabled = isEnabled();
@@ -1565,6 +1601,14 @@ function setupNativeBanner() {
   update();
   setInterval(update, 2000);
 }
+
+function refreshNativeBanner() {
+  if (typeof setupNativeBanner === 'function') setupNativeBanner();
+}
+window.addEventListener('focus', refreshNativeBanner);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshNativeBanner();
+});
 
 function nativeCommandPlan(prompt) {
   if (!hasNative()) return null;
@@ -1636,7 +1680,12 @@ async function runAgent(prompt) {
   state.memory.current_goal = effective;
   state.memory.task_status = 'active';
   saveAgentMemory(state.memory);
-  if (hasNative() && hasBridge('observe') && hasBridge('nextAction') && typeof runSystemAgent === 'function') {
+  const nativeConnected = Boolean(
+    window.AndroidAgent
+      && typeof window.AndroidAgent.isConnected === 'function'
+      && window.AndroidAgent.isConnected()
+  );
+  if (nativeConnected && hasBridge('observe') && hasBridge('nextAction') && typeof runSystemAgent === 'function') {
     return runSystemAgent(effective);
   }
   const token = ++state.runToken;
@@ -1761,6 +1810,7 @@ async function runAgent(prompt) {
         scriptLine('ok', nativeResult.message || step.result);
       } else {
         needsUserToolCard(card, nativeResult.message || step.result);
+        task.status = 'needs_user';
         const label = typeof humanTool === 'function' ? humanTool(step.tool) : step.tool;
         assistant.addBubble(nativeResult.message || `I couldn't ${label}. Please do it manually — I'll continue with the rest.`);
         log('warn', nativeResult.message || step.result);
@@ -3349,6 +3399,7 @@ async function init() {
 
   renderHistory();
   loadDeviceProfile().catch(() => {});
+  loadNativeApps().catch(() => {});
   loadSystem()
     .then(() => {
       renderStartPage();
