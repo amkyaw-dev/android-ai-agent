@@ -101,7 +101,7 @@ python3 -m http.server 12000
 # open http://localhost:12000/?native=1
 ```
 
-The browser preview is the same UI. It cannot execute Android actions, so it shows the **On-device control is not ready** message instead of simulating a run.
+The browser preview is the same UI. It cannot execute Android actions, so when you try a command it shows the **On-device control is not ready** message instead of simulating a run.
 
 ### Build the Android app
 
@@ -173,7 +173,7 @@ docs/screenshots/                  README screenshots
 
 - **Powerful permissions.** Accessibility, overlay, and screen capture can control other apps. Enable them only on a device you own and understand.
 - **Prototype, not production.** This is a debug APK and a focused prototype; it has not been hardened for the Play Store or for untrusted third-party apps.
-- **No LLM planner.** Commands are mapped by a deterministic planner. Unsupported requests ask for a supported command; they are not guessed.
+- **No LLM planner.** Commands are mapped by a deterministic planner. An unrecognised request falls back to reading the current screen and device state; it is never guessed or simulated.
 - **No notification listener.** Notification summaries are not implemented.
 - **OEM differences.** Some manufacturers restrict `takeScreenshot` or accessibility gestures. If a step cannot run, the agent asks you to do it manually and continues.
 - **No demo mode.** There are no hidden demo links, mock bridge, simulated taps, or fake task history in the app.
