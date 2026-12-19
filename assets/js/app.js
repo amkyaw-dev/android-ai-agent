@@ -105,6 +105,7 @@ Rules:
 - Keep action plans to 12 steps or fewer.
 - If an action is impossible with these tools, say so briefly and suggest an alternative.
 - Match the user's language.
+- Remember the conversation history. Never ask again for an app or target already named. Resolve "it", "that app", "continue", "အဲဒါ", "ဆက်လုပ်", "ဖွင့်ပေး" from the history.
 - Keep replies short and direct.
 - If asked who built you, answer: "ဟုတ်ကဲ့ခင်ဗျာ ကျွန်တော်ကို AmkyawDev မှ တည်ဆောက်ထားတာဖြစ်ပါတယ်။ ဘာများ ထပ်ကူညီပေးရမလဲခင်ဗျာ။"`;
 
@@ -422,9 +423,9 @@ const providerApi = {
     }
     return browserTest(provider);
   },
-  async plan(prompt, provider) {
+  async plan(prompt, provider, history = []) {
     if (hasBridge('plan')) {
-      const raw = JSON.parse(window.AndroidAgent.plan(prompt, JSON.stringify(PROVIDER_TOOLS), provider.id) || '{}');
+      const raw = JSON.parse(window.AndroidAgent.plan(prompt, JSON.stringify(PROVIDER_TOOLS), provider.id, JSON.stringify(history)) || '{}');
       return normalizeProviderPlan(raw);
     }
     return browserPlan(prompt, provider);
@@ -685,6 +686,9 @@ const state = {
   startPrevTab: 'chat',
   skillCache: new Map(),
   workflows: new Set(),
+  history: loadChatHistory(),
+  memory: { ...defaultMemory(), ...loadAgentMemory() },
+  device: null,
 };
 
 /* ── System manifests ──────────────────────────────────── */
@@ -869,7 +873,132 @@ function renderUserText(text) {
   });
 }
 
-function addUserMessage(text) {
+function defaultMemory() {
+  return {
+    conversation_summary: '',
+    current_goal: '',
+    selected_application: '',
+    previous_user_instructions: [],
+    completed_steps: [],
+    pending_steps: [],
+    last_verified_screen: '',
+    task_status: 'idle',
+  };
+}
+
+function loadAgentMemory() {
+  try {
+    return JSON.parse(localStorage.getItem('agent.memory.v1') || '{}') || {};
+  } catch (err) {
+    return {};
+  }
+}
+
+function saveAgentMemory(memory) {
+  try {
+    localStorage.setItem('agent.memory.v1', JSON.stringify(memory || {}));
+  } catch (err) {
+    // storage unavailable
+  }
+}
+
+function loadChatHistory() {
+  try {
+    return JSON.parse(localStorage.getItem('agent.history.v1') || '[]') || [];
+  } catch (err) {
+    return [];
+  }
+}
+
+function saveChatHistory() {
+  try {
+    localStorage.setItem('agent.history.v1', JSON.stringify((state.history || []).slice(-60)));
+  } catch (err) {
+    // storage unavailable
+  }
+}
+
+function findMentionedApp(text) {
+  const value = String(text || '').toLowerCase();
+  return state.apps.find((app) => {
+    const name = String(app.name || '').toLowerCase();
+    const mention = String(app.mention || '').toLowerCase();
+    const pkg = String(app.package || '').toLowerCase();
+    return (name && value.includes(name)) || (mention && value.includes(mention)) || (pkg && value.includes(pkg));
+  }) || null;
+}
+
+function rememberUser(text) {
+  state.history.push({ role: 'user', text: String(text || ''), at: Date.now() });
+  state.history = state.history.slice(-60);
+  const instructions = state.memory.previous_user_instructions || [];
+  instructions.push(String(text || ''));
+  state.memory.previous_user_instructions = instructions.slice(-20);
+  const app = findMentionedApp(text);
+  if (app) state.memory.selected_application = app.name;
+  saveChatHistory();
+  saveAgentMemory(state.memory);
+}
+
+function rememberAssistant(text) {
+  if (!text) return;
+  state.history.push({ role: 'assistant', text: String(text), at: Date.now() });
+  state.history = state.history.slice(-60);
+  saveChatHistory();
+}
+
+function resolveContext(prompt) {
+  const p = String(prompt || '').trim();
+  const l = p.toLowerCase();
+  const m = state.memory || {};
+  const app = m.selected_application || '';
+  const reference = /^(it|that app|that application|the previous one|open it|continue|do it again|the same app|အဲဒါ|အရင်ဟာ|ဆက်လုပ်|ဖွင့်ပေး|ပြန်လုပ်|အဲဒီ app|အဲဒီ application)/i.test(l);
+  if (!reference) return { prompt: p, resolved: false };
+  if (/^(continue|ဆက်လုပ်)/i.test(l) && m.current_goal) return { prompt: m.current_goal, resolved: true };
+  if (/^(do it again|ပြန်လုပ်)/i.test(l) && m.current_goal) return { prompt: m.current_goal, resolved: true };
+  if (app && /(open|ဖွင့်)/i.test(l)) return { prompt: `Open ${app}`, resolved: true };
+  if (app) return { prompt: p.replace(/it|that app|that application|the previous one|အဲဒါ|အရင်ဟာ/gi, app), resolved: true };
+  return { prompt: p, resolved: false };
+}
+
+function clearAgentMemory() {
+  try {
+    localStorage.removeItem('agent.memory.v1');
+    localStorage.removeItem('agent.history.v1');
+  } catch (err) {
+    // storage unavailable
+  }
+  state.history = [];
+  state.memory = defaultMemory();
+  const stream = $('#messageStream');
+  if (stream) stream.innerHTML = '';
+  closeSheet();
+  toast('Memory cleared');
+}
+
+async function loadDeviceProfile() {
+  try {
+    state.device = hasBridge('getDeviceProfile')
+      ? JSON.parse(window.AndroidAgent.getDeviceProfile() || '{}')
+      : {};
+  } catch (err) {
+    state.device = {};
+  }
+  return state.device;
+}
+
+function renderHistory() {
+  if (!state.history.length) return;
+  const stream = $('#messageStream');
+  if (!stream) return;
+  state.history.slice(-30).forEach((item) => {
+    if (item.role === 'user') addUserMessage(item.text, false);
+    else if (item.role === 'assistant') addAssistantMessage().addBubble(item.text, false);
+  });
+  scrollChat();
+}
+
+function addUserMessage(text, save = true) {
   const msg = document.createElement('article');
   msg.className = 'msg msg--user';
   msg.innerHTML = `
@@ -878,6 +1007,7 @@ function addUserMessage(text) {
       <div class="msg__meta">${shortTime()}</div>
     </div>`;
   $('#messageStream').appendChild(msg);
+  if (save) rememberUser(text);
   scrollChat();
 }
 
@@ -893,11 +1023,12 @@ function addAssistantMessage() {
   return {
     msg,
     stack,
-    addBubble(text = '') {
+    addBubble(text = '', save = true) {
       const b = document.createElement('div');
       b.className = 'msg__bubble';
       if (text) b.textContent = text;
       stack.appendChild(b);
+      if (text && save) rememberAssistant(text);
       scrollChat();
       return b;
     },
@@ -1499,6 +1630,15 @@ function nativeCommandPlan(prompt) {
 
 
 async function runAgent(prompt) {
+  const ctx = resolveContext(prompt);
+  const effective = ctx.prompt;
+  if (ctx.resolved) toast(`Continuing: ${effective}`);
+  state.memory.current_goal = effective;
+  state.memory.task_status = 'active';
+  saveAgentMemory(state.memory);
+  if (hasNative() && hasBridge('observe') && hasBridge('nextAction') && typeof runSystemAgent === 'function') {
+    return runSystemAgent(effective);
+  }
   const token = ++state.runToken;
   state.running = true;
   state.paused = false;
@@ -1513,7 +1653,7 @@ async function runAgent(prompt) {
   if (activeProvider) {
     setAgentStatus(`Thinking with ${activeProvider.name}…`);
     try {
-      plan = await providerApi.plan(prompt, activeProvider);
+      plan = await providerApi.plan(effective, activeProvider, state.history);
     } catch (err) {
       log('warn', `provider failed · ${err.message}`);
       toast(`Provider failed: ${err.message}`);
@@ -1537,7 +1677,7 @@ async function runAgent(prompt) {
     return;
   }
 
-  if (!plan) plan = buildPlan(prompt);
+  if (!plan) plan = buildPlan(effective);
   if (plan.blocked) {
     const assistant = addAssistantMessage();
     assistant.addBubble(plan.blocked);
@@ -1561,9 +1701,9 @@ async function runAgent(prompt) {
     return;
   }
 
-  const task = createTask(prompt, plan);
+  const task = createTask(effective, plan);
   renderTasks();
-  log('sys', `task started · ${prompt.slice(0, 64)}`);
+  log('sys', `task started · ${effective.slice(0, 64)}`);
   startLiveScript(plan);
 
   const assistant = addAssistantMessage();
@@ -2211,6 +2351,51 @@ $('#providerList').addEventListener('click', async (e) => {
   toast(`${provider.name} active`);
 });
 
+async function openDeviceSheet() {
+  const d = await loadDeviceProfile();
+  const rows = [
+    ['Phone', `${d.manufacturer || ''} ${d.model || ''}`.trim() || 'Unknown'],
+    ['Brand', d.brand || '—'],
+    ['Android', d.release ? `${d.release} · SDK ${d.sdk}` : '—'],
+    ['OEM skin', d.skin || '—'],
+    ['Screen', d.width ? `${d.width}×${d.height} @ ${d.density}dpi` : '—'],
+    ['Accessibility', d.accessibilityEnabled ? 'Enabled' : 'Off'],
+    ['Overlay', d.overlay ? 'Allowed' : 'Missing'],
+    ['Notifications', d.notifications ? 'Allowed' : 'Missing'],
+  ];
+  const actions = [
+    ['Accessibility settings', 'accessibility'],
+    ['Overlay permission', 'overlay'],
+    ['Battery optimization', 'battery'],
+    ['Autostart', 'autostart'],
+    ['App info', 'app'],
+  ];
+  const rowsHtml = rows.map(([label, value]) => `<div class="settings-row"><span class="settings-row__text"><strong>${esc(label)}</strong><small>${esc(String(value))}</small></span></div>`).join('');
+  const actionsHtml = actions.map(([label, kind]) => `<button class="settings-row" data-device="${kind}"><span class="settings-row__text"><strong>${esc(label)}</strong><small>Open</small></span><svg class="i chev"><use href="#i-chevron-right"/></svg></button>`).join('');
+  openSheet('Device', `<div class="settings-group">${rowsHtml}</div><div class="settings-group">${actionsHtml}</div><p class="hint">${icon('info')} Detected ${esc(d.skin || 'Android')} control profile. Use Autostart and Battery for reliable background control.</p>`);
+  document.querySelectorAll('[data-device]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (hasBridge('openDeviceSettings')) window.AndroidAgent.openDeviceSettings(btn.dataset.device);
+    });
+  });
+}
+
+function openMemorySheet() {
+  const m = state.memory || {};
+  const rows = [
+    ['Current goal', m.current_goal || '—'],
+    ['Selected app', m.selected_application || '—'],
+    ['Task status', m.task_status || 'idle'],
+    ['Last screen', m.last_verified_screen || '—'],
+    ['Completed steps', String((m.completed_steps || []).length)],
+    ['Instructions', String((m.previous_user_instructions || []).length)],
+  ];
+  const body = rows.map(([label, value]) => `<div class="settings-row"><span class="settings-row__text"><strong>${esc(label)}</strong><small>${esc(String(value))}</small></span></div>`).join('');
+  openSheet('Memory', `<div class="settings-group">${body}</div><p class="hint">${icon('info')} Chat remembers the conversation and resolves “it / that app / continue / အဲဒါ / ဆက်လုပ်”.</p><button class="btn btn--danger" id="clearMemory">Clear conversation memory</button>`);
+  const clear = $('#clearMemory');
+  if (clear) clear.addEventListener('click', clearAgentMemory);
+}
+
 function openDiagnosticsSheet() {
   let diag = {};
   try {
@@ -2238,7 +2423,8 @@ function openDiagnosticsSheet() {
 }
 
 function openSystemPromptSheet() {
-  openSheet('System prompt', `<p class="hint">${icon('info')} Agent uses this prompt for AI Provider chat and on-device actions.</p><pre class="debug-pre">${esc(PROVIDER_SYSTEM)}</pre>`);
+  const v3 = typeof SYSTEM_PROMPT_V3 === 'string' ? SYSTEM_PROMPT_V3 : '';
+  openSheet('System prompt', `<p class="hint">${icon('info')} Agent uses this prompt for AI Provider chat and on-device actions.</p><pre class="debug-pre">${esc(PROVIDER_SYSTEM)}</pre>${v3 ? `<p class="hint">${icon('info')} Universal screen control (v3)</p><pre class="debug-pre">${esc(v3)}</pre>` : ''}`);
 }
 
 function openAboutSheet() {
@@ -2407,6 +2593,8 @@ document.addEventListener('click', (e) => {
   if (action === 'about') openAboutSheet();
   if (action === 'system-prompt') openSystemPromptSheet();
   if (action === 'diagnostics') openDiagnosticsSheet();
+  if (action === 'device') openDeviceSheet();
+  if (action === 'memory') openMemorySheet();
   if (action === 'debug') openDebugSheet();
 });
 
@@ -3156,6 +3344,8 @@ async function init() {
     openMentionMenu(mention);
   }
 
+  renderHistory();
+  loadDeviceProfile().catch(() => {});
   loadSystem()
     .then(() => {
       renderStartPage();

@@ -139,6 +139,61 @@ public class AgentBridge {
   }
 
   @JavascriptInterface
+  public String observe() {
+    AgentAccessibilityService service = AgentAccessibilityService.getInstance();
+    if (service == null) return "{\"ok\":false,\"error\":\"Accessibility is not connected\"}";
+    final String[] result = new String[1];
+    final CountDownLatch latch = new CountDownLatch(1);
+    main.post(() -> {
+      result[0] = service.observe();
+      latch.countDown();
+    });
+    try {
+      latch.await(5, TimeUnit.SECONDS);
+    } catch (InterruptedException ignored) {
+    }
+    return result[0] != null ? result[0] : "{\"ok\":false,\"error\":\"Observation timed out\"}";
+  }
+
+  @JavascriptInterface
+  public String executeAction(String json) {
+    AgentAccessibilityService service = AgentAccessibilityService.getInstance();
+    if (service == null) return "{\"ok\":false,\"message\":\"Accessibility is not connected\"}";
+    try {
+      final JSONObject action = new JSONObject(json);
+      final String[] result = new String[1];
+      final CountDownLatch latch = new CountDownLatch(1);
+      main.post(() -> {
+        result[0] = service.executeAction(action);
+        latch.countDown();
+      });
+      try {
+        latch.await(6, TimeUnit.SECONDS);
+      } catch (InterruptedException ignored) {
+      }
+      return result[0] != null ? result[0] : "{\"ok\":false,\"message\":\"Action timed out\"}";
+    } catch (Exception e) {
+      return providerError(e.getMessage());
+    }
+  }
+
+  @JavascriptInterface
+  public String nextAction(String goal, String observation, String memory) {
+    ProviderStore store = providerStore();
+    if (store == null) return providerError("Secure provider storage is unavailable");
+    try {
+      String id = store.activeId();
+      JSONObject provider = store.get(id);
+      if (provider == null) return providerError("No active AI provider");
+      String key = provider.optString("key", "");
+      JSONObject result = new ProviderClient().nextAction(provider, key, goal, observation, memory);
+      return result.toString();
+    } catch (Exception e) {
+      return providerError(e.getMessage());
+    }
+  }
+
+  @JavascriptInterface
   public String getScreenFrame() {
     AgentAccessibilityService service = AgentAccessibilityService.getInstance();
     return service != null ? service.getLastFrame() : "";
@@ -189,6 +244,27 @@ public class AgentBridge {
     }
     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     context.startActivity(launch);
+  }
+
+  @JavascriptInterface
+  public String getDeviceProfile() {
+    try {
+      JSONObject out = DeviceProfile.snapshot(context);
+      out.put("accessibilityEnabled", accessibilityEnabled());
+      out.put("connected", AgentAccessibilityService.getInstance() != null);
+      out.put("overlay", Settings.canDrawOverlays(context));
+      android.app.NotificationManager nm =
+          (android.app.NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+      out.put("notifications", nm != null && nm.areNotificationsEnabled());
+      return out.toString();
+    } catch (Exception e) {
+      return providerError(e.getMessage());
+    }
+  }
+
+  @JavascriptInterface
+  public boolean openDeviceSettings(String kind) {
+    return DeviceProfile.open(context, kind);
   }
 
   @JavascriptInterface
@@ -310,6 +386,11 @@ public class AgentBridge {
 
   @JavascriptInterface
   public String plan(String prompt, String toolsJson, String providerId) {
+    return plan(prompt, toolsJson, providerId, "");
+  }
+
+  @JavascriptInterface
+  public String plan(String prompt, String toolsJson, String providerId, String history) {
     ProviderStore store = providerStore();
     if (store == null) return providerError("Secure provider storage is unavailable");
     try {

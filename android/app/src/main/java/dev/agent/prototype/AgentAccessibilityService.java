@@ -16,6 +16,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.HardwareBuffer;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -29,10 +30,12 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -357,6 +360,238 @@ public class AgentAccessibilityService extends AccessibilityService {
     for (int i = 0; i < node.getChildCount(); i++) {
       collectText(node.getChild(i), sb, count, depth + 1);
     }
+  }
+
+  public String observe() {
+    JSONObject out = new JSONObject();
+    try {
+      AccessibilityNodeInfo root = getRootInActiveWindow();
+      DisplayMetrics dm = getResources().getDisplayMetrics();
+      out.put("ok", true);
+      out.put("timestamp_ms", System.currentTimeMillis());
+      out.put("foreground_app",
+          root != null && root.getPackageName() != null ? root.getPackageName().toString() : "");
+      out.put("screen_size", new JSONArray().put(dm.widthPixels).put(dm.heightPixels));
+      out.put("keyboard_visible",
+          root != null && root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) != null);
+      out.put("ui_tree", collectTree(root, 0));
+      JSONArray dialogs = new JSONArray();
+      List<AccessibilityWindowInfo> windows = getWindows();
+      if (windows != null) {
+        for (AccessibilityWindowInfo window : windows) {
+          JSONObject dialog = new JSONObject();
+          dialog.put("title", window.getTitle() == null ? "" : window.getTitle().toString());
+          dialog.put("type", window.getType());
+          dialog.put("active", window.isActive());
+          dialogs.put(dialog);
+        }
+      }
+      out.put("dialogs", dialogs);
+      if (screenSharing && lastFrame != null && !lastFrame.isEmpty()) {
+        out.put("screenshot", lastFrame);
+      }
+    } catch (Exception e) {
+      try {
+        out.put("ok", false);
+        out.put("error", e.getMessage());
+      } catch (Exception ignored) {
+      }
+    }
+    return out.toString();
+  }
+
+  public String executeAction(JSONObject action) {
+    JSONObject out = new JSONObject();
+    try {
+      String type = action.optString("type", action.optString("tool", ""));
+      if ("tap".equals(type) || "tap_xy".equals(type)) {
+        String text = action.optString("text", action.optString("query", ""));
+        if (!text.isEmpty()) return clickByText(action, out);
+        int x = action.optInt("x", -1);
+        int y = action.optInt("y", -1);
+        JSONArray bounds = action.optJSONArray("bounds");
+        if ((x < 0 || y < 0) && bounds != null && bounds.length() == 4) {
+          x = (bounds.optInt(0) + bounds.optInt(2)) / 2;
+          y = (bounds.optInt(1) + bounds.optInt(3)) / 2;
+        }
+        JSONObject point = new JSONObject();
+        point.put("x", x);
+        point.put("y", y);
+        return tap(point, out);
+      }
+      if ("long_press".equals(type)) return longPress(action, out);
+      if ("double_tap".equals(type)) return doubleTap(action, out);
+      if ("swipe".equals(type)) return swipe(action, out);
+      if ("scroll".equals(type)) return scroll(action, out);
+      if ("type_text".equals(type)) return typeText(action, out);
+      if ("clear_text".equals(type)) return clearText(action, out);
+      if ("press_back".equals(type) || "press_home".equals(type) || "press_recents".equals(type)) {
+        JSONObject global = new JSONObject();
+        global.put("action", type.replace("press_", ""));
+        return globalAction(global, out);
+      }
+      if ("open_app".equals(type)) return openApp(action, out);
+      if ("open_url".equals(type)) return openUrl(action, out);
+      if ("wait".equals(type)) {
+        out.put("ok", true);
+        out.put("message", "Waited");
+        return out.toString();
+      }
+      if ("ask_user".equals(type) || "done".equals(type) || "fail".equals(type)) {
+        out.put("ok", true);
+        out.put("message", action.optString("message", action.optString("text", "")));
+        return out.toString();
+      }
+      out.put("ok", false);
+      out.put("message", "Unsupported action: " + type);
+      return out.toString();
+    } catch (Exception e) {
+      try {
+        out.put("ok", false);
+        out.put("message", "Action failed: " + e.getMessage());
+      } catch (Exception ignored) {
+      }
+      return out.toString();
+    }
+  }
+
+  private JSONArray collectTree(AccessibilityNodeInfo node, int depth) throws Exception {
+    JSONArray nodes = new JSONArray();
+    if (node == null || depth > 20 || nodes.length() >= 200) return nodes;
+    JSONObject item = new JSONObject();
+    item.put("id", node.getViewIdResourceName() == null ? "" : node.getViewIdResourceName());
+    item.put("text", node.getText() == null ? "" : node.getText().toString());
+    item.put("desc", node.getContentDescription() == null ? "" : node.getContentDescription().toString());
+    item.put("class", node.getClassName() == null ? "" : node.getClassName().toString());
+    item.put("package", node.getPackageName() == null ? "" : node.getPackageName().toString());
+    Rect rect = new Rect();
+    node.getBoundsInScreen(rect);
+    item.put("bounds", new JSONArray().put(rect.left).put(rect.top).put(rect.right).put(rect.bottom));
+    item.put("clickable", node.isClickable());
+    item.put("enabled", node.isEnabled());
+    item.put("focused", node.isFocused());
+    item.put("scrollable", node.isScrollable());
+    item.put("editable", node.isEditable());
+    item.put("depth", depth);
+    nodes.put(item);
+    for (int i = 0; i < node.getChildCount() && nodes.length() < 200; i++) {
+      JSONArray children = collectTree(node.getChild(i), depth + 1);
+      for (int j = 0; j < children.length(); j++) {
+        nodes.put(children.get(j));
+      }
+    }
+    return nodes;
+  }
+
+  private String longPress(JSONObject a, JSONObject out) throws Exception {
+    int[] point = pointFor(a);
+    if (point == null) return needsUser(out, "I need a target to long-press.");
+    Path path = new Path();
+    path.moveTo(point[0], point[1]);
+    GestureDescription.StrokeDescription stroke =
+        new GestureDescription.StrokeDescription(path, 0, 700);
+    boolean ok = dispatchGesture(new GestureDescription.Builder().addStroke(stroke).build(), null, null);
+    out.put("ok", ok);
+    out.put("needsUser", !ok);
+    out.put("message", ok ? "Long-pressed the target" : "I could not long-press. Please do it manually.");
+    return out.toString();
+  }
+
+  private String doubleTap(JSONObject a, JSONObject out) throws Exception {
+    int[] point = pointFor(a);
+    if (point == null) return needsUser(out, "I need a target to double-tap.");
+    JSONObject tapArgs = new JSONObject();
+    tapArgs.put("x", point[0]);
+    tapArgs.put("y", point[1]);
+    String first = tap(tapArgs, out);
+    if (!out.optBoolean("ok")) return first;
+    Thread.sleep(120);
+    return tap(tapArgs, out);
+  }
+
+  private String scroll(JSONObject a, JSONObject out) throws Exception {
+    String direction = a.optString("direction", "up");
+    AccessibilityNodeInfo root = getRootInActiveWindow();
+    AccessibilityNodeInfo scrollable = findScrollable(root, 0);
+    boolean ok = false;
+    if (scrollable != null) {
+      ok = scrollable.performAction("down".equals(direction)
+          ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+          : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+    }
+    if (!ok) {
+      JSONObject swipeArgs = new JSONObject();
+      swipeArgs.put("direction", direction);
+      return swipe(swipeArgs, out);
+    }
+    out.put("ok", true);
+    out.put("message", "Scrolled " + direction);
+    return out.toString();
+  }
+
+  private String clearText(JSONObject a, JSONObject out) throws Exception {
+    AccessibilityNodeInfo focus = findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+    if (focus == null) {
+      AccessibilityNodeInfo root = getRootInActiveWindow();
+      if (root != null) focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+    }
+    if (focus == null || !focus.isEditable()) {
+      return needsUser(out, "I could not find a text field to clear.");
+    }
+    Bundle bundle = new Bundle();
+    bundle.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+    boolean ok = focus.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundle);
+    out.put("ok", ok);
+    out.put("message", ok ? "Cleared the focused field" : "I could not clear that field.");
+    return out.toString();
+  }
+
+  private String openUrl(JSONObject a, JSONObject out) throws Exception {
+    String url = a.optString("url", "");
+    if (url.isEmpty()) return needsUser(out, "Which URL should I open?");
+    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    startActivity(intent);
+    out.put("ok", true);
+    out.put("message", "Opened " + url);
+    return out.toString();
+  }
+
+  private int[] pointFor(JSONObject a) throws Exception {
+    int x = a.optInt("x", -1);
+    int y = a.optInt("y", -1);
+    if (x >= 0 && y >= 0) return new int[]{x, y};
+    JSONArray bounds = a.optJSONArray("bounds");
+    if (bounds != null && bounds.length() == 4) {
+      return new int[]{
+          (bounds.optInt(0) + bounds.optInt(2)) / 2,
+          (bounds.optInt(1) + bounds.optInt(3)) / 2};
+    }
+    String text = a.optString("text", a.optString("query", ""));
+    if (!text.isEmpty()) {
+      AccessibilityNodeInfo root = getRootInActiveWindow();
+      if (root != null) {
+        List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(text);
+        for (AccessibilityNodeInfo node : nodes) {
+          if (node.isVisibleToUser()) {
+            Rect rect = new Rect();
+            node.getBoundsInScreen(rect);
+            return new int[]{(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2};
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  private AccessibilityNodeInfo findScrollable(AccessibilityNodeInfo node, int depth) {
+    if (node == null || depth > 20) return null;
+    if (node.isScrollable()) return node;
+    for (int i = 0; i < node.getChildCount(); i++) {
+      AccessibilityNodeInfo found = findScrollable(node.getChild(i), depth + 1);
+      if (found != null) return found;
+    }
+    return null;
   }
 
   private String needsUser(JSONObject out, String message) throws Exception {

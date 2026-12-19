@@ -185,4 +185,48 @@ public class ProviderClientTest {
       responder.join(1000);
     }
   }
+
+  @Test
+  public void nextActionParsesOneAction() throws Exception {
+    ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+    Thread responder = new Thread(() -> {
+      try (Socket socket = server.accept()) {
+        BufferedReader reader = new BufferedReader(
+            new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+        String line;
+        while ((line = reader.readLine()) != null && !line.isEmpty()) {
+          // consume request headers
+        }
+        String action = "{\"observation\":\"Chrome is open\",\"reasoning\":\"Tap the search field\","
+            + "\"confidence\":0.9,\"action\":{\"type\":\"tap\",\"text\":\"Search\"}}";
+        String body = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":"
+            + JSONObject.quote(action) + "}}]}";
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+            + "Content-Length: " + bytes.length + "\r\nConnection: close\r\n\r\n";
+        OutputStream out = socket.getOutputStream();
+        out.write(headers.getBytes(StandardCharsets.UTF_8));
+        out.write(bytes);
+        out.flush();
+      } catch (Exception ignored) {
+      }
+    });
+    responder.start();
+
+    try {
+      JSONObject provider = new JSONObject()
+          .put("kind", "openai")
+          .put("baseUrl", "http://127.0.0.1:" + server.getLocalPort())
+          .put("model", "gpt-test");
+      JSONObject result = new ProviderClient().nextAction(
+          provider, "test-key", "Open Chrome", "{\"foreground_app\":\"com.android.chrome\"}", "{}");
+
+      assertTrue(result.getBoolean("ok"));
+      assertEquals("tap", result.getJSONObject("action").getString("type"));
+      assertEquals("Search", result.getJSONObject("action").getString("text"));
+    } finally {
+      server.close();
+      responder.join(1000);
+    }
+  }
 }

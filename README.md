@@ -170,6 +170,10 @@ In the APK, keys are stored in Android Keystore-backed encrypted preferences. Th
 | Direct | OpenAI, Anthropic |
 
 - **Pollinations:** free, no key, 1 reply per 45 seconds per network; uses JSON-plan mode.
+- **Conversation memory:** chat history, current goal, selected app, and completed steps persist locally; “it / that app / continue / အဲဒါ / ဆက်လုပ်” resolve from context.
+- **Live action script:** Observe → Think → Act → Verify, showing only real observations and action results.
+- **Device profile:** detects manufacturer/model/Android/OEM skin and opens the right accessibility, overlay, battery, and autostart settings.
+- **Universal screen control v3:** one action per turn, with verification before the next step.
 - **Settings → Diagnostics:** shows Accessibility enabled/connected, provider storage, overlay, notifications, and Android SDK.
 - **Chat vs action:** the system prompt keeps greetings and questions conversational; tools run only for clear on-device actions. **Settings → System prompt** shows the exact prompt.
 - **Groq:** the preset uses `openai/gpt-oss-20b`, which supports tool calls on the free tier.

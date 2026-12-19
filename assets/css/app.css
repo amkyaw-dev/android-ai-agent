@@ -2964,3 +2964,94 @@ body.is-native .composer-wrap { padding-bottom: calc(8px + env(safe-area-inset-b
 .run-panel__body .tool-card { order: 1; }
 .provider-note { margin: -6px 0 14px; font-size: 11px; line-height: 1.5; color: var(--text-3); }
 .provider-note:empty { display: none; }
+
+/* ── v3 live action script ─────────────────────────────── */
+.live-run {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #2a2a2e);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.live-run__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted, #9a9aa2);
+}
+.live-run__pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8ab4ff;
+  animation: livePulse 1.4s infinite;
+}
+.live-run__title {
+  font-weight: 600;
+  color: var(--fg, #ededf0);
+}
+.live-run__state {
+  margin-left: auto;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.live-run__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.live-run__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted, #9a9aa2);
+  animation: liveIn 0.18s ease-out;
+}
+.live-run__icon {
+  display: flex;
+  justify-content: center;
+  width: 16px;
+  color: #8ab4ff;
+}
+.live-run__kind {
+  width: 54px;
+  padding-top: 2px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.live-run__text {
+  flex: 1;
+  color: var(--fg, #ddd);
+  word-break: break-word;
+}
+.live-run__badge {
+  font-size: 11px;
+}
+.live-run__step.is-done .live-run__badge {
+  color: #6ee7a8;
+}
+.live-run__step.is-fail .live-run__badge {
+  color: #f59e8b;
+}
+.live-run.is-done .live-run__pulse {
+  background: #6ee7a8;
+  animation: none;
+}
+.live-run.is-failed .live-run__pulse {
+  background: #f59e8b;
+  animation: none;
+}
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(138, 180, 255, 0.6); }
+  70% { box-shadow: 0 0 0 8px rgba(138, 180, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(138, 180, 255, 0); }
+}
+@keyframes liveIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
