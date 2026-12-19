@@ -56,10 +56,12 @@ const PROVIDER_DEFAULTS = {
   anthropic: { name: 'Anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-3-5-sonnet-latest' },
   gemini: { name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.0-flash' },
   replicate: { name: 'Replicate', baseUrl: 'https://api.replicate.com/v1', model: 'meta/meta-llama-3-70b-instruct' },
+  pollinations: { name: 'Pollinations (free)', baseUrl: 'https://text.pollinations.ai', model: 'openai' },
 };
 
 const PROVIDER_PRESETS = [
-  { id: 'groq', group: 'Free tier / rate-limited', name: 'Groq', kind: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.1-8b-instant', note: 'Free tier; very fast LPU inference.' },
+  { id: 'pollinations', group: 'Free tier / rate-limited', name: 'Pollinations (free, no key)', kind: 'pollinations', baseUrl: 'https://text.pollinations.ai', model: 'openai', note: 'Free, no key; 1 reply per 45s per network; uses JSON-plan mode.' },
+  { id: 'groq', group: 'Free tier / rate-limited', name: 'Groq', kind: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', note: 'Free tier; very fast LPU inference; gpt-oss-20b supports tools.' },
   { id: 'modelscope', group: 'Free tier / rate-limited', name: 'ModelScope', kind: 'openai', baseUrl: 'https://api-inference.modelscope.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct', note: 'Free quota; Qwen and DeepSeek models.' },
   { id: 'cloudflare', group: 'Free tier / rate-limited', name: 'Cloudflare Workers AI', kind: 'openai', baseUrl: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1', model: '@cf/meta/llama-3.1-8b-instruct', note: 'Replace {ACCOUNT_ID} with your Cloudflare account ID; use an API token as the key.' },
   { id: 'google', group: 'Free tier / rate-limited', name: 'Google AI Studio', kind: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.0-flash', note: 'Free tier; create a Gemini API key in Google AI Studio.' },
@@ -169,9 +171,9 @@ function trimUrl(url) {
 }
 
 async function browserPlan(prompt, provider, tools = PROVIDER_TOOLS) {
-  const key = provider.key || (loadLocalProviders().find((p) => p.id === provider.id) || {}).key || '';
-  if (!key) throw new Error('Add an API key for this provider');
   const kind = provider.kind || 'openai';
+  const key = provider.key || (loadLocalProviders().find((p) => p.id === provider.id) || {}).key || '';
+  if (!key && kind !== 'pollinations') throw new Error('Add an API key for this provider');
   const base = trimUrl(provider.baseUrl || PROVIDER_DEFAULTS[kind]?.baseUrl || '');
   const model = provider.model || PROVIDER_DEFAULTS[kind]?.model || '';
   if (!base || !model) throw new Error('Base URL and model are required');
@@ -179,6 +181,9 @@ async function browserPlan(prompt, provider, tools = PROVIDER_TOOLS) {
 
   if (kind === 'replicate') {
     return browserReplicatePlan(prompt, provider, key, base, model, tools, started);
+  }
+  if (kind === 'pollinations') {
+    return browserPollinationsPlan(prompt, provider, base, model, tools, started);
   }
 
   if (kind === 'anthropic') {
@@ -311,6 +316,30 @@ async function browserReplicatePlan(prompt, provider, key, base, model, tools, s
   return plan;
 }
 
+async function browserPollinationsPlan(prompt, provider, base, model, tools, started) {
+  const toolList = tools.map((t) => t.function);
+  const instruction = `${PROVIDER_SYSTEM}\n\nAvailable tools:\n${JSON.stringify(toolList)}\n\nReturn ONLY JSON in this shape: {"calls":[{"name":"tool_name","args":{}}],"final":"short reply"}. No markdown, no prose outside the JSON.`;
+  const res = await fetch(`${base}/openai`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: 'system', content: instruction },
+        { role: 'user', content: prompt },
+      ],
+      max_tokens: 1024,
+      temperature: 0.2,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error?.message || data?.error || `Provider HTTP ${res.status}`);
+  const text = data?.choices?.[0]?.message?.content || '';
+  const parsed = parsePlanJson(text);
+  const plan = providerCallsToPlan(parsed.calls, parsed.final);
+  plan.latency = Math.round(performance.now() - started);
+  return plan;
+}
 async function browserTest(provider) {
   const started = performance.now();
   const plan = await browserPlan('Reply with the single word OK.', provider, []);
@@ -540,7 +569,7 @@ function openProviderSheet(editId) {
       const btn = body.querySelector('#testConn');
       const result = body.querySelector('#testResult');
       const config = readConfig();
-      if (!config.baseUrl || !config.model || (!config.key && !(existing && existing.hasKey))) {
+      if (!config.baseUrl || !config.model || (config.kind !== 'pollinations' && !config.key && !(existing && existing.hasKey))) {
         result.className = 'test-result is-err';
         result.textContent = 'Base URL, model and key are required';
         return;
@@ -570,7 +599,7 @@ function openProviderSheet(editId) {
         toast('Base URL and model are required');
         return;
       }
-      if (!config.key && !(existing && existing.hasKey)) {
+      if (config.kind !== 'pollinations' && !config.key && !(existing && existing.hasKey)) {
         toast('API key is required');
         return;
       }

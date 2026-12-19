@@ -31,17 +31,21 @@ public class ProviderClient {
 
   public JSONObject plan(JSONObject provider, String key, String prompt, String toolsJson) {
     try {
-      if (key == null || key.isEmpty()) return error("No API key for this provider");
+      String kind = provider.optString("kind", "openai");
+      if ((key == null || key.isEmpty()) && !"pollinations".equals(kind)) {
+        return error("No API key for this provider");
+      }
       JSONArray tools = parseTools(toolsJson);
       List<Call> calls = new ArrayList<>();
       String finalText = "";
-      String kind = provider.optString("kind", "openai");
       if ("anthropic".equals(kind)) {
         finalText = anthropic(provider, key, prompt, tools, calls);
       } else if ("gemini".equals(kind)) {
         finalText = gemini(provider, key, prompt, tools, calls);
       } else if ("replicate".equals(kind)) {
         finalText = replicate(provider, key, prompt, tools, calls);
+      } else if ("pollinations".equals(kind)) {
+        finalText = pollinations(provider, prompt, tools, calls);
       } else {
         finalText = openAi(provider, key, prompt, tools, calls);
       }
@@ -228,6 +232,54 @@ public class ProviderClient {
       }
     }
     return text.toString();
+  }
+
+  private String pollinations(JSONObject provider, String prompt, JSONArray tools, List<Call> calls) throws Exception {
+    String base = provider.optString("baseUrl", "https://text.pollinations.ai").trim();
+    while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+    if (base.isEmpty()) base = "https://text.pollinations.ai";
+    String model = provider.optString("model", "openai");
+
+    JSONArray toolList = new JSONArray();
+    for (int i = 0; i < tools.length(); i++) {
+      JSONObject tool = tools.optJSONObject(i);
+      JSONObject fn = tool != null ? tool.optJSONObject("function") : null;
+      if (fn != null) toolList.put(fn);
+    }
+    String instruction = SYSTEM + "\n\nAvailable tools:\n" + toolList
+        + "\n\nReturn ONLY JSON in this shape: {\"calls\":[{\"name\":\"tool_name\",\"args\":{}}],\"final\":\"short reply\"}. "
+        + "No markdown, no prose outside the JSON.";
+
+    JSONObject body = new JSONObject();
+    body.put("model", model);
+    JSONArray messages = new JSONArray();
+    messages.put(new JSONObject().put("role", "system").put("content", instruction));
+    messages.put(new JSONObject().put("role", "user").put("content", prompt));
+    body.put("messages", messages);
+    body.put("max_tokens", 1024);
+    body.put("temperature", 0.2);
+
+    HttpResult result = post(base + "/openai", body, new HashMap<>());
+    check(result);
+    JSONObject data = new JSONObject(result.body);
+    JSONArray choices = data.optJSONArray("choices");
+    if (choices == null || choices.length() == 0) throw new IOException("No choices in provider response");
+    JSONObject message = choices.optJSONObject(0) != null ? choices.optJSONObject(0).optJSONObject("message") : null;
+    if (message == null) throw new IOException("No message in provider response");
+    String output = message.optString("content", "");
+
+    JSONObject plan = parsePlanJson(output);
+    JSONArray planCalls = plan.optJSONArray("calls");
+    if (planCalls != null) {
+      for (int i = 0; i < planCalls.length(); i++) {
+        JSONObject call = planCalls.optJSONObject(i);
+        if (call == null) continue;
+        JSONObject args = call.optJSONObject("args");
+        if (args == null) args = call.optJSONObject("arguments");
+        calls.add(new Call(call.optString("name"), args != null ? args : new JSONObject()));
+      }
+    }
+    return plan.optString("final", "");
   }
 
   private String replicate(JSONObject provider, String key, String prompt, JSONArray tools, List<Call> calls) throws Exception {

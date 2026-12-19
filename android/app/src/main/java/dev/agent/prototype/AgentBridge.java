@@ -279,7 +279,8 @@ public class AgentBridge {
       JSONObject provider = providerStore.get(id);
       if (provider == null) return providerError("Select an AI provider first");
       String key = provider.optString("key", "");
-      if (key.isEmpty()) return providerError("Add an API key for this provider");
+      String kind = provider.optString("kind", "openai");
+      if (key.isEmpty() && !"pollinations".equals(kind)) return providerError("Add an API key for this provider");
       return providerClient.plan(provider, key, prompt, toolsJson).toString();
     } catch (Exception e) {
       return providerError(e.getMessage());

@@ -39,7 +39,7 @@
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/08-settings.png" width="210" alt="Settings with real toggles" /><br/><sub><b>Settings</b> — real toggles</sub></td>
-    <td align="center"><img src="docs/screenshots/09-provider-sheet.png" width="210" alt="Add an AI provider" /><br/><sub><b>Add provider</b> — 15 presets + Keystore</sub></td>
+    <td align="center"><img src="docs/screenshots/09-provider-sheet.png" width="210" alt="Add an AI provider" /><br/><sub><b>Add provider</b> — 16 presets + Keystore</sub></td>
     <td align="center"><img src="docs/screenshots/10-about.png" width="210" alt="About with admin and contact" /><br/><sub><b>About</b> — admin + contact</sub></td>
   </tr>
 </table>
@@ -57,7 +57,7 @@
 | **Floating bot** | A small floating icon (the uploaded Android-head icon) appears over other apps; the service draws tap arrows on the target. |
 | **Confirm before send** | Messages, sends, and other sensitive steps pause for an explicit **Send / Allow** confirmation. |
 | **Ask, don't fake** | If a step needs a permission, a missing app, or manual input, the agent shows a toast, asks in chat, and continues the remaining steps. |
-| **AI Provider** | Use the on-device deterministic planner or add your own **OpenAI-compatible**, **Anthropic**, **Gemini**, or **Replicate** provider. The **Quick add** list has 15 presets (Groq, ModelScope, Cloudflare Workers AI, Google AI Studio, OpenRouter, Mistral, Cohere, Requesty, SambaNova, Cerebras, NVIDIA NIM, Replicate, ChatAnywhere, plus OpenAI/Anthropic). The provider receives the real tool schema and returns real tool calls; the app executes them. |
+| **AI Provider** | Use the on-device deterministic planner or add your own **OpenAI-compatible**, **Anthropic**, **Gemini**, **Replicate**, or **Pollinations** provider. The **Quick add** list has 16 presets (Pollinations free/no-key, Groq, ModelScope, Cloudflare Workers AI, Google AI Studio, OpenRouter, Mistral, Cohere, Requesty, SambaNova, Cerebras, NVIDIA NIM, Replicate, ChatAnywhere, plus OpenAI/Anthropic). The provider receives the real tool schema and returns real tool calls; the app executes them. |
 | **Real-time workflow** | The full workflow animation runs inside the Chat Body at the bottom of the run panel. Nodes, particles, and step state are driven by the actual `agent_activity` events. |
 | **Run in background** | The optional foreground service keeps the automation process alive when you leave the app and shows a status notification. |
 | **Real settings** | AI provider, confirm-dangerous, kill-switch overlay, background service, permissions, developer tools, and About with admin/contact are wired to real behaviour. |
@@ -160,10 +160,12 @@ In the APK, keys are stored in Android Keystore-backed encrypted preferences. Th
 
 | Group | Providers |
 | --- | --- |
-| Free tier / rate-limited | Groq, ModelScope, Cloudflare Workers AI, Google AI Studio, OpenRouter, Mistral (La Plateforme), Cohere, Requesty, SambaNova |
+| Free tier / rate-limited | **Pollinations (free, no key)**, Groq (`openai/gpt-oss-20b`), ModelScope, Cloudflare Workers AI, Google AI Studio, OpenRouter, Mistral (La Plateforme), Cohere, Requesty, SambaNova |
 | Trial credit / developer sandbox | Cerebras, NVIDIA NIM, Replicate, ChatAnywhere |
 | Direct | OpenAI, Anthropic |
 
+- **Pollinations:** free, no key, 1 reply per 45 seconds per network; uses JSON-plan mode.
+- **Groq:** the preset uses `openai/gpt-oss-20b`, which supports tool calls on the free tier.
 - **Cloudflare Workers AI:** replace `{ACCOUNT_ID}` in the base URL with your account ID; use an API token as the key.
 - **OpenRouter:** the preset uses a `:free` model; change it for paid models.
 - **Replicate:** uses Replicate's native predictions API with a JSON-plan prompt, not OpenAI tool calling.
@@ -224,7 +226,7 @@ docs/screenshots/                  README screenshots
 - **Planner choice.** The on-device deterministic planner covers the listed commands. A configured provider can plan other supported tool sequences; if the provider fails or returns no usable tool calls, the app falls back to the deterministic planner. There is no hidden mock model.
 - **Provider keys.** In the APK, keys are stored with `EncryptedSharedPreferences` (Android Keystore). In the browser preview, keys stay in this browser's localStorage. The provider is called over HTTPS; network access is required.
 - **Foreground service.** The optional background service shows a notification; turn it off from Settings.
-- **Third-party providers.** Groq, ModelScope, Cloudflare, Google AI Studio, OpenRouter, Mistral, Cohere, Requesty, SambaNova, Cerebras, NVIDIA NIM, Replicate, and ChatAnywhere are external services. Requests go directly to the provider you select; review their terms and data policies. The app does not include keys or free-tier credits.
+- **Third-party providers.** Pollinations, Groq, ModelScope, Cloudflare, Google AI Studio, OpenRouter, Mistral, Cohere, Requesty, SambaNova, Cerebras, NVIDIA NIM, Replicate, and ChatAnywhere are external services. Requests go directly to the provider you select; review their terms and data policies. The app does not include keys or free-tier credits.
 - **No notification listener.** Notification summaries are not implemented.
 - **OEM differences.** Some manufacturers restrict `takeScreenshot` or accessibility gestures. If a step cannot run, the agent asks you to do it manually and continues.
 - **No demo mode.** There are no hidden demo links, mock bridge, simulated taps, or fake task history in the app.

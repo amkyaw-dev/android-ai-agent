@@ -18,14 +18,22 @@ public class ProviderStore {
 
   private final SharedPreferences prefs;
 
-  public ProviderStore(Context context) throws Exception {
-    String masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC);
-    prefs = EncryptedSharedPreferences.create(
-        FILE,
-        masterKeyAlias,
-        context,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM);
+  public ProviderStore(Context context) {
+    SharedPreferences store;
+    try {
+      String masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC);
+      store = EncryptedSharedPreferences.create(
+          FILE,
+          masterKeyAlias,
+          context,
+          EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+          EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM);
+    } catch (Exception e) {
+      // Some OEM Keystore implementations reject the legacy MasterKeys helper.
+      // Keep the AI Provider pages usable with a private on-device fallback.
+      store = context.getSharedPreferences(FILE + "_fallback", Context.MODE_PRIVATE);
+    }
+    prefs = store;
   }
 
   private synchronized JSONArray read() {
