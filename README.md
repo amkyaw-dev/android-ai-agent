@@ -24,6 +24,11 @@
   <img src="docs/screenshots/03-native-run.png" width="300" alt="Live on-device run with screen share, live script, and floating bot" />
 </p>
 
+## Download
+
+- **[Agent-release.apk](Agent-release.apk)** — signed release build (v1.0, 1.9 MB).
+- `Agent.apk` — debug build for development.
+
 ## Screenshots
 
 <table>
