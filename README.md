@@ -31,6 +31,8 @@
 
 ## Screenshots
 
+![Live action script](docs/screenshots/11-live-system.png)
+
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/01-chat.png" width="210" alt="Chat and starter commands" /><br/><sub><b>Chat</b> — real starter commands</sub></td>
