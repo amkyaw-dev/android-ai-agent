@@ -165,6 +165,7 @@ In the APK, keys are stored in Android Keystore-backed encrypted preferences. Th
 | Direct | OpenAI, Anthropic |
 
 - **Pollinations:** free, no key, 1 reply per 45 seconds per network; uses JSON-plan mode.
+- **Chat vs action:** the system prompt keeps greetings and questions conversational; tools run only for clear on-device actions. **Settings → System prompt** shows the exact prompt.
 - **Groq:** the preset uses `openai/gpt-oss-20b`, which supports tool calls on the free tier.
 - **Cloudflare Workers AI:** replace `{ACCOUNT_ID}` in the base URL with your account ID; use an API token as the key.
 - **OpenRouter:** the preset uses a `:free` model; change it for paid models.

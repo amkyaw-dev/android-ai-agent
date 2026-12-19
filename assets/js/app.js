@@ -91,7 +91,22 @@ const PROVIDER_TOOLS = [
   { type: 'function', function: { name: 'global_action', description: 'Press home or back.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['home', 'back'] } }, required: ['action'] } } },
 ];
 
-const PROVIDER_SYSTEM = `You are Agent, an Android on-device assistant. Turn the user's request into a short sequence of tool calls. Use ONLY the provided tools. Every tool call performs a real accessibility action on the phone. Do not invent actions, results, or permissions. For sending messages or destructive actions, include a click_by_text step with the send/delete label; the app will ask the user to confirm. If the request cannot be done with these tools, reply with a short explanation and no tool calls. Keep the plan to 12 steps or fewer.`;
+const PROVIDER_SYSTEM = `You are Agent, a friendly on-device Android assistant. You can talk with the user and you can act on the phone through accessibility tools.
+
+Decide the mode from the user's message:
+- CONVERSATION: greetings, small talk, questions, explanations, or anything that is not an on-device action. Reply naturally in the user's language (Burmese or English). Do NOT call tools.
+- ACTION: the user clearly asks to open an app, tap, type, swipe, set a timer or alarm, send a message, or read the screen. Then call only the tools needed.
+
+Rules:
+- If the request is ambiguous, ask one short clarifying question instead of guessing.
+- Never claim an action succeeded unless a tool result confirms it.
+- For sending, deleting, paying, or other irreversible actions, include the final send/delete tap; the app asks for confirmation.
+- Use only the provided tools. Do not invent apps, UI text, results, or permissions.
+- Keep action plans to 12 steps or fewer.
+- If an action is impossible with these tools, say so briefly and suggest an alternative.
+- Match the user's language.
+- Keep replies short and direct.
+- If asked who built you, answer: "ဟုတ်ကဲ့ခင်ဗျာ ကျွန်တော်ကို AmkyawDev မှ တည်ဆောက်ထားတာဖြစ်ပါတယ်။ ဘာများ ထပ်ကူညီပေးရမလဲခင်ဗျာ။"`;
 
 function providerResult(tool, args) {
   const a = args || {};
@@ -291,7 +306,7 @@ function parsePlanJson(text) {
 
 async function browserReplicatePlan(prompt, provider, key, base, model, tools, started) {
   const toolList = tools.map((t) => t.function);
-  const instruction = `${PROVIDER_SYSTEM}\n\nAvailable tools:\n${JSON.stringify(toolList)}\n\nReturn ONLY JSON in this shape: {"calls":[{"name":"tool_name","args":{}}],"final":"short reply"}. No markdown, no prose outside the JSON.`;
+  const instruction = `${PROVIDER_SYSTEM}\n\nAvailable tools:\n${JSON.stringify(toolList)}\n\nReturn ONLY JSON in this shape: {"calls":[{"name":"tool_name","args":{}}],"final":"short reply"}. If the message is conversational, return {"calls":[],"final":"natural reply"}; do not invent tool calls. No markdown, no prose outside the JSON.`;
   const res = await fetch(`${base}/models/${model}/predictions`, {
     method: 'POST',
     headers: {
@@ -318,7 +333,7 @@ async function browserReplicatePlan(prompt, provider, key, base, model, tools, s
 
 async function browserPollinationsPlan(prompt, provider, base, model, tools, started) {
   const toolList = tools.map((t) => t.function);
-  const instruction = `${PROVIDER_SYSTEM}\n\nAvailable tools:\n${JSON.stringify(toolList)}\n\nReturn ONLY JSON in this shape: {"calls":[{"name":"tool_name","args":{}}],"final":"short reply"}. No markdown, no prose outside the JSON.`;
+  const instruction = `${PROVIDER_SYSTEM}\n\nAvailable tools:\n${JSON.stringify(toolList)}\n\nReturn ONLY JSON in this shape: {"calls":[{"name":"tool_name","args":{}}],"final":"short reply"}. If the message is conversational, return {"calls":[],"final":"natural reply"}; do not invent tool calls. No markdown, no prose outside the JSON.`;
   const res = await fetch(`${base}/openai`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1055,8 +1070,31 @@ async function pauseable(ms, token) {
   if (state.runToken !== token || state.killed) throw new Aborted();
 }
 
+function conversationalReply(prompt) {
+  const p = String(prompt || '').trim();
+  const l = p.toLowerCase();
+  if (/^(hi|hello|hey|yo|mingalaba|မင်္ဂလာပါ|ဟိုင်း)[!. ]*$/i.test(l)) {
+    return 'မင်္ဂလာပါ! ကျွန်တော် Agent ပါ။ ဖုန်းပေါ်မှာ app ဖွင့်၊ tap/type/swipe လုပ်ပေးနိုင်ပါတယ်။ ဘာလုပ်ပေးရမလဲ?';
+  }
+  if (/^(who are you|what are you|what can you do|help|ဘာလုပ်နိုင်လဲ|မင်းဘယ်သူလဲ)/i.test(l)) {
+    return 'ကျွန်တော် Agent ပါ — ဖုန်းပေါ်က app တွေ ဖွင့်၊ tap/type/swipe လုပ်ပြီး အလုပ်တွေ လုပ်ပေးနိုင်ပါတယ်။ “Open Telegram”, “Set a 5 minute timer”, “Send a message to Mom” စသဖြင့် ပြောပါ။';
+  }
+  if (/^(thanks|thank you|ကျေးဇူး)/i.test(l)) return 'ရပါတယ်! နောက်ထပ် ဘာလုပ်ပေးရမလဲ?';
+  if (/who (built|made|created) you|who is your (creator|developer)|ဘယ်သူ.*(တည်ဆောက်|လုပ်)|creator/i.test(l)) {
+    return 'ဟုတ်ကဲ့ခင်ဗျာ ကျွန်တော်ကို AmkyawDev မှ တည်ဆောက်ထားတာဖြစ်ပါတယ်။ ဘာများ ထပ်ကူညီပေးရမလဲခင်ဗျာ။';
+  }
+  if (/^(how are you|နေကောင်းလား)/i.test(l)) return 'ကောင်းပါတယ်၊ ကျေးဇူးတင်ပါတယ်။ ဘာလုပ်ပေးရမလဲ?';
+  if (/^(bye|goodbye|သွားတော့မယ်)/i.test(l)) return 'ကောင်းပါတယ်။ နောက်မှ ပြန်လာပါ။';
+  if (p.endsWith('?') && !/(open|launch|set|send|type|tap|click|scroll|swipe|timer|alarm|remind|message|app)/i.test(l)) {
+    return 'ဒီမေးခွန်းကို ဖြေဖို့ AI Provider တစ်ခု ချိတ်ထားဖို့ လိုပါတယ်။ AI → + → Quick add (Groq/Pollinations) နဲ့ ချိတ်ပြီး ပြန်မေးပါ။';
+  }
+  return null;
+}
+
 function buildPlan(prompt) {
   const p = prompt.toLowerCase();
+  const reply = conversationalReply(prompt);
+  if (reply) return { app: 'Agent', steps: [], final: reply, cancelled: 'Cancelled.', killed: 'Stopped.' };
 
   if (/message|sms|mom|viber|messenger|send/.test(p)) {
     const recipient = /mom/.test(p) ? 'Mom' : /dad/.test(p) ? 'Dad' : 'Alex';
@@ -1485,9 +1523,8 @@ async function runAgent(prompt) {
   if (!hasNative()) {
     const assistant = addAssistantMessage();
     if (plan) {
-      const lines = (plan.steps || []).map((step) => `• ${step.tool} ${step.args || ''}`).join('\n');
-      assistant.addBubble(`Planned with ${activeProvider.name}:\n${lines || '• no steps'}\n\n${plan.final || ''}\n\nEnable on-device control to run this plan.`);
-      toast('Plan ready — enable on-device control to run');
+      assistant.addBubble(plan.final || 'ဘာလုပ်ပေးရမလဲ?');
+      toast('Ready');
     } else {
       assistant.addBubble('On-device control is not ready. Open Agent on Android, enable Agent in Accessibility settings, then try again.');
       toast('Enable on-device control');
@@ -1510,6 +1547,17 @@ async function runAgent(prompt) {
     setAgentStatus('Ready');
     $('#suggestions').hidden = false;
     toast('Action blocked');
+    return;
+  }
+
+  if (!plan.steps || plan.steps.length === 0) {
+    const assistant = addAssistantMessage();
+    assistant.addBubble(plan.final || 'ဘာလုပ်ပေးရမလဲ?');
+    assistant.addMeta(shortTime());
+    state.running = false;
+    setWorking(false);
+    setAgentStatus('Ready');
+    $('#suggestions').hidden = false;
     return;
   }
 
@@ -2163,6 +2211,10 @@ $('#providerList').addEventListener('click', async (e) => {
   toast(`${provider.name} active`);
 });
 
+function openSystemPromptSheet() {
+  openSheet('System prompt', `<p class="hint">${icon('info')} Agent uses this prompt for AI Provider chat and on-device actions.</p><pre class="debug-pre">${esc(PROVIDER_SYSTEM)}</pre>`);
+}
+
 function openAboutSheet() {
   const html = `
     <div class="detail-stats">
@@ -2327,6 +2379,7 @@ document.addEventListener('click', (e) => {
   if (action === 'start-console') switchTab('console');
   if (action === 'mention') openMentionAtCursor();
   if (action === 'about') openAboutSheet();
+  if (action === 'system-prompt') openSystemPromptSheet();
   if (action === 'debug') openDebugSheet();
 });
 

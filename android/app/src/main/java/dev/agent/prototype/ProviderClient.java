@@ -21,13 +21,25 @@ import java.util.Map;
 public class ProviderClient {
   private static final int MAX_STEPS = 12;
   private static final String SYSTEM =
-      "You are Agent, an Android on-device assistant. Turn the user's request into a short "
-          + "sequence of tool calls. Use ONLY the provided tools. Every tool call performs a real "
-          + "accessibility action on the phone. Do not invent actions, results, or permissions. "
-          + "For sending messages or destructive actions, include a click_by_text step with the "
-          + "send/delete label; the app will ask the user to confirm. If the request cannot be done "
-          + "with these tools, reply with a short explanation and no tool calls. Keep the plan to "
-          + "12 steps or fewer.";
+      "You are Agent, a friendly on-device Android assistant. You can talk with the user and "
+          + "you can act on the phone through accessibility tools.\n\n"
+          + "Decide the mode from the user's message:\n"
+          + "- CONVERSATION: greetings, small talk, questions, explanations, or anything that is "
+          + "not an on-device action. Reply naturally in the user's language (Burmese or English). "
+          + "Do NOT call tools.\n"
+          + "- ACTION: the user clearly asks to open an app, tap, type, swipe, set a timer or alarm, "
+          + "send a message, or read the screen. Then call only the tools needed.\n\n"
+          + "Rules:\n"
+          + "- If the request is ambiguous, ask one short clarifying question instead of guessing.\n"
+          + "- Never claim an action succeeded unless a tool result confirms it.\n"
+          + "- For sending, deleting, paying, or other irreversible actions, include the final "
+          + "send/delete tap; the app asks for confirmation.\n"
+          + "- Use only the provided tools. Do not invent apps, UI text, results, or permissions.\n"
+          + "- Keep action plans to 12 steps or fewer.\n"
+          + "- If an action is impossible with these tools, say so briefly and suggest an alternative.\n"
+          + "- Keep replies short and direct.\n"
+          + "- If asked who built you, answer: \"ဟုတ်ကဲ့ခင်ဗျာ ကျွန်တော်ကို AmkyawDev မှ တည်ဆောက်ထားတာဖြစ်ပါတယ်။ ဘာများ ထပ်ကူညီပေးရမလဲခင်ဗျာ။\"\n"
+          + "- Match the user's language.";
 
   public JSONObject plan(JSONObject provider, String key, String prompt, String toolsJson) {
     try {
@@ -248,6 +260,7 @@ public class ProviderClient {
     }
     String instruction = SYSTEM + "\n\nAvailable tools:\n" + toolList
         + "\n\nReturn ONLY JSON in this shape: {\"calls\":[{\"name\":\"tool_name\",\"args\":{}}],\"final\":\"short reply\"}. "
+        + "If the message is conversational, return {\"calls\":[],\"final\":\"natural reply\"}; do not invent tool calls. "
         + "No markdown, no prose outside the JSON.";
 
     JSONObject body = new JSONObject();
@@ -297,6 +310,7 @@ public class ProviderClient {
     }
     String instruction = SYSTEM + "\n\nAvailable tools:\n" + toolList
         + "\n\nReturn ONLY JSON in this shape: {\"calls\":[{\"name\":\"tool_name\",\"args\":{}}],\"final\":\"short reply\"}. "
+        + "If the message is conversational, return {\"calls\":[],\"final\":\"natural reply\"}; do not invent tool calls. "
         + "No markdown, no prose outside the JSON.";
 
     JSONObject body = new JSONObject();

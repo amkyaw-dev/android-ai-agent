@@ -144,4 +144,45 @@ public class ProviderClientTest {
       responder.join(1000);
     }
   }
+
+  @Test
+  public void openAiChatReplyWithoutToolCallsReturnsNoSteps() throws Exception {
+    ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
+    Thread responder = new Thread(() -> {
+      try (Socket socket = server.accept()) {
+        BufferedReader reader = new BufferedReader(
+            new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+        String line;
+        while ((line = reader.readLine()) != null && !line.isEmpty()) {
+          // consume request headers
+        }
+        String body = "{\"choices\":[{\"message\":{\"role\":\"assistant\","
+            + "\"content\":\"Hi! I'm Agent. How can I help?\"}}]}";
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        String headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+            + "Content-Length: " + bytes.length + "\r\nConnection: close\r\n\r\n";
+        OutputStream out = socket.getOutputStream();
+        out.write(headers.getBytes(StandardCharsets.UTF_8));
+        out.write(bytes);
+        out.flush();
+      } catch (Exception ignored) {
+      }
+    });
+    responder.start();
+
+    try {
+      JSONObject provider = new JSONObject()
+          .put("kind", "openai")
+          .put("baseUrl", "http://127.0.0.1:" + server.getLocalPort())
+          .put("model", "gpt-test");
+      JSONObject result = new ProviderClient().plan(provider, "test-key", "Hello", "[]");
+
+      assertTrue(result.getBoolean("ok"));
+      assertEquals(0, result.getJSONArray("steps").length());
+      assertEquals("Hi! I'm Agent. How can I help?", result.getString("final"));
+    } finally {
+      server.close();
+      responder.join(1000);
+    }
+  }
 }
