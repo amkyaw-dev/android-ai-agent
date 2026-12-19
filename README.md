@@ -176,6 +176,7 @@ In the APK, keys are stored in Android Keystore-backed encrypted preferences. Th
 - **Live action script:** Observe → Think → Act → Verify, showing only real observations and action results.
 - **Device profile:** detects manufacturer/model/Android/OEM skin and opens the right accessibility, overlay, battery, and autostart settings.
 - **Universal screen control v3:** one action per turn, with verification before the next step.
+- **App opening works without accessibility:** open_app and open_url run from the app shell; taps, typing, and swipes still need accessibility.
 - **Settings → Diagnostics:** shows Accessibility enabled/connected, provider storage, overlay, notifications, and Android SDK.
 - **Chat vs action:** the system prompt keeps greetings and questions conversational; tools run only for clear on-device actions. **Settings → System prompt** shows the exact prompt.
 - **Groq:** the preset uses `openai/gpt-oss-20b`, which supports tool calls on the free tier.

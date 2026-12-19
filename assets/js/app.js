@@ -1661,20 +1661,23 @@ async function runAgent(prompt) {
   }
 
   if (!hasNative()) {
-    const assistant = addAssistantMessage();
-    if (plan) {
-      assistant.addBubble(plan.final || 'ဘာလုပ်ပေးရမလဲ?');
-      toast('Ready');
-    } else {
-      assistant.addBubble('On-device control is not ready. Open Agent on Android, enable Agent in Accessibility settings, then try again.');
-      toast('Enable on-device control');
+    const canRun = plan && plan.steps && plan.steps.some((s) => s.tool === 'open_app' || s.tool === 'open_url');
+    if (!canRun) {
+      const assistant = addAssistantMessage();
+      if (plan) {
+        assistant.addBubble(plan.final || 'ဘာလုပ်ပေးရမလဲ?');
+        toast('Ready');
+      } else {
+        assistant.addBubble('On-device control is not ready. Open Agent on Android, enable Agent in Accessibility settings, then try again.');
+        toast('Enable on-device control');
+      }
+      assistant.addMeta(shortTime());
+      state.running = false;
+      setWorking(false);
+      setAgentStatus('Ready');
+      $('#suggestions').hidden = false;
+      return;
     }
-    assistant.addMeta(shortTime());
-    state.running = false;
-    setWorking(false);
-    setAgentStatus('Ready');
-    $('#suggestions').hidden = false;
-    return;
   }
 
   if (!plan) plan = buildPlan(effective);

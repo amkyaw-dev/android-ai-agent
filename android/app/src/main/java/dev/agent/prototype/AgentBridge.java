@@ -3,7 +3,9 @@ package dev.agent.prototype;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,6 +17,7 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -103,6 +106,8 @@ public class AgentBridge {
 
   @JavascriptInterface
   public String execute(String tool, String args) {
+    if ("open_app".equals(tool)) return openAppDirect(args);
+    if ("open_url".equals(tool)) return openUrlDirect(args);
     AgentAccessibilityService service = AgentAccessibilityService.getInstance();
     if (service == null && accessibilityEnabled()) {
       for (int i = 0; i < 25 && service == null; i++) {
@@ -157,6 +162,14 @@ public class AgentBridge {
 
   @JavascriptInterface
   public String executeAction(String json) {
+    try {
+      JSONObject action = new JSONObject(json);
+      String type = action.optString("type", action.optString("tool", ""));
+      if ("open_app".equals(type)) return openAppDirect(action.toString());
+      if ("open_url".equals(type)) return openUrlDirect(action.toString());
+      if ("wait".equals(type)) return "{\"ok\":true,\"message\":\"Waited\"}";
+    } catch (Exception ignored) {
+    }
     AgentAccessibilityService service = AgentAccessibilityService.getInstance();
     if (service == null) return "{\"ok\":false,\"message\":\"Accessibility is not connected\"}";
     try {
@@ -244,6 +257,75 @@ public class AgentBridge {
     }
     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     context.startActivity(launch);
+  }
+
+  private String openAppDirect(String json) {
+    try {
+      JSONObject a = new JSONObject(json == null || json.trim().isEmpty() ? "{}" : json);
+      String pkg = a.optString("package", "");
+      String name = a.optString("app", "");
+      if (pkg.isEmpty() && !name.isEmpty()) pkg = resolvePackage(name);
+      if (pkg.isEmpty()) return needsUser("Which app should I open?");
+      Intent launch = context.getPackageManager().getLaunchIntentForPackage(pkg);
+      if (launch == null) {
+        return needsUser("I could not find " + (name.isEmpty() ? pkg : name) + " on this device.");
+      }
+      launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      context.startActivity(launch);
+      JSONObject out = new JSONObject();
+      out.put("ok", true);
+      out.put("message", "Opened " + (name.isEmpty() ? pkg : name));
+      return out.toString();
+    } catch (Exception e) {
+      return needsUser("I could not open that app. " + (e.getMessage() == null ? "" : e.getMessage()));
+    }
+  }
+
+  private String openUrlDirect(String json) {
+    try {
+      JSONObject a = new JSONObject(json == null || json.trim().isEmpty() ? "{}" : json);
+      String url = a.optString("url", "");
+      if (url.isEmpty()) return needsUser("Which URL should I open?");
+      Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      context.startActivity(intent);
+      JSONObject out = new JSONObject();
+      out.put("ok", true);
+      out.put("message", "Opened " + url);
+      return out.toString();
+    } catch (Exception e) {
+      return needsUser("I could not open that URL.");
+    }
+  }
+
+  private String resolvePackage(String name) {
+    try {
+      PackageManager pm = context.getPackageManager();
+      Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+      List<ResolveInfo> apps = pm.queryIntentActivities(main, 0);
+      for (ResolveInfo info : apps) {
+        String label = info.loadLabel(pm).toString();
+        String pkg = info.activityInfo.packageName;
+        if (label.equalsIgnoreCase(name) || pkg.equalsIgnoreCase(name)
+            || label.toLowerCase().contains(name.toLowerCase())) {
+          return pkg;
+        }
+      }
+    } catch (Exception ignored) {
+    }
+    return "";
+  }
+
+  private String needsUser(String message) {
+    try {
+      JSONObject out = new JSONObject();
+      out.put("ok", false);
+      out.put("needsUser", true);
+      out.put("message", message);
+      return out.toString();
+    } catch (Exception e) {
+      return "{\"ok\":false,\"needsUser\":true,\"message\":\"Could not open the app.\"}";
+    }
   }
 
   @JavascriptInterface
