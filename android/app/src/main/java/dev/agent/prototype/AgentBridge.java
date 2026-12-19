@@ -192,6 +192,33 @@ public class AgentBridge {
   }
 
   @JavascriptInterface
+  public String diagnostics() {
+    JSONObject out = new JSONObject();
+    try {
+      out.put("accessibilityEnabled", accessibilityEnabled());
+      out.put("connected", AgentAccessibilityService.getInstance() != null);
+      out.put("screenShareSupported", isScreenShareSupported());
+      out.put("sdk", Build.VERSION.SDK_INT);
+      ProviderStore store = providerStore();
+      out.put("providerStorage", store != null);
+      out.put("providers", store != null ? store.list().length() : 0);
+      out.put("activeProvider", store != null ? store.activeId() : "");
+      out.put("overlay", Settings.canDrawOverlays(context));
+      android.app.NotificationManager nm =
+          (android.app.NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+      out.put("notifications", nm != null && nm.areNotificationsEnabled());
+      out.put("ok", true);
+    } catch (Exception e) {
+      try {
+        out.put("ok", false);
+        out.put("error", e.getMessage());
+      } catch (Exception ignored) {
+      }
+    }
+    return out.toString();
+  }
+
+  @JavascriptInterface
   public String getDeviceInfo() {
     try {
       JSONObject out = new JSONObject();

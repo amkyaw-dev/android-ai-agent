@@ -2211,6 +2211,32 @@ $('#providerList').addEventListener('click', async (e) => {
   toast(`${provider.name} active`);
 });
 
+function openDiagnosticsSheet() {
+  let diag = {};
+  try {
+    diag = hasBridge('diagnostics') ? JSON.parse(window.AndroidAgent.diagnostics() || '{}') : {};
+  } catch (err) {
+    diag = { ok: false, error: err.message };
+  }
+  const rows = [
+    ['Accessibility enabled', diag.accessibilityEnabled],
+    ['Accessibility connected', diag.connected],
+    ['Screen capture', diag.screenShareSupported],
+    ['Provider storage', diag.providerStorage],
+    ['Providers saved', diag.providers],
+    ['Active provider', diag.activeProvider || 'On-device'],
+    ['Overlay permission', diag.overlay],
+    ['Notifications', diag.notifications],
+    ['Android SDK', diag.sdk],
+  ];
+  const body = rows.map(([label, value]) => {
+    const stateText = value === true ? 'OK' : value === false ? 'Missing' : (value === undefined || value === null || value === '' ? '—' : String(value));
+    return `<div class="settings-row"><span class="settings-row__text"><strong>${esc(label)}</strong><small>${esc(stateText)}</small></span></div>`;
+  }).join('');
+  const error = diag.ok === false ? `<p class="hint">${icon('info')} ${esc(diag.error || 'Diagnostics unavailable')}</p>` : '';
+  openSheet('Diagnostics', `<div class="settings-group">${body}</div>${error}<p class="hint">${icon('info')} Accessibility off? Open Settings → Accessibility → Agent. Provider storage missing? Open AI Provider once.</p>`);
+}
+
 function openSystemPromptSheet() {
   openSheet('System prompt', `<p class="hint">${icon('info')} Agent uses this prompt for AI Provider chat and on-device actions.</p><pre class="debug-pre">${esc(PROVIDER_SYSTEM)}</pre>`);
 }
@@ -2380,6 +2406,7 @@ document.addEventListener('click', (e) => {
   if (action === 'mention') openMentionAtCursor();
   if (action === 'about') openAboutSheet();
   if (action === 'system-prompt') openSystemPromptSheet();
+  if (action === 'diagnostics') openDiagnosticsSheet();
   if (action === 'debug') openDebugSheet();
 });
 
