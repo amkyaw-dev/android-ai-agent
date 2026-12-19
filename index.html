@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#050506" />
+  <meta name="description" content="Agent — a black and gray AI agent interface." />
+  <title>Agent · AI Studio</title>
+  <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+  <link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600&f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a8.2 8.2 0 0 1-8.2 8.2H8.4L4 22.2l1.2-4.6a8.2 8.2 0 1 1 15.3-6.1Z"/></symbol>
+      <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M9.5 11.5l2.6 2.6 5-5.2"/><path d="M20.5 12v5.6a2.9 2.9 0 0 1-2.9 2.9H6.4a2.9 2.9 0 0 1-2.9-2.9V6.4a2.9 2.9 0 0 1 2.9-2.9h8.8"/></symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4.5 17l5-5-5-5"/><path d="M12.5 19h7"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="3.2"/><path d="M10.4 13.2L19.5 4M16.2 4.2l3.6 3.6M14.4 6l3.6 3.6"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h10M18 17h2"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></symbol>
+      <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v6.1c0 4.6-3.1 7.7-7.5 9.2-4.4-1.5-7.5-4.6-7.5-9.2V6L12 3Z"/><path d="M9 12l2.2 2.2L15.5 10"/></symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.2l1.9 5.4 5.4 1.9-5.4 1.9L12 17.8l-1.9-5.4-5.4-1.9 5.4-1.9L12 3.2Z"/><path d="M18.5 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.5l10 6.5-10 6.5v-13Z"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.4"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.8"/><path d="M20 20l-3.6-3.6"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.2 2.5L4.8 13.6h5.4l-1.1 7.9 8.4-11.1h-5.4l1.1-7.9Z"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18.2 9.2a6.2 6.2 0 0 0-12.4 0c0 6-2.2 7.2-2.2 7.2h16.8s-2.2-1.2-2.2-7.2Z"/><path d="M10 19.5a2.2 2.2 0 0 0 4 0"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.4a2 2 0 0 1 2-2h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.9a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V7.4Z"/></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.3 3.5h3l1.9 4.8-2.4 1.5a12.4 12.4 0 0 0 5.9 5.9l1.5-2.4 4.8 1.9v3a2.1 2.1 0 0 1-2.3 2.1A17.3 17.3 0 0 1 4.2 5.8a2.1 2.1 0 0 1 2.1-2.3Z"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M3.2 12h17.6M12 3.2c2.9 3 2.9 14.6 0 17.6M12 3.2c-2.9 3-2.9 14.6 0 17.6"/></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 8L4.5 12l4 4M15.5 8l4 4-4 4"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.9"/><path d="M4.5 20.5c1.4-3.9 4.3-5.9 7.5-5.9s6.1 2 7.5 5.9"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.6A8.6 8.6 0 0 1 9.4 4a8.6 8.6 0 1 0 10.6 10.6Z"/></symbol>
+      <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 11a7.5 7.5 0 1 0-2.1 5.6"/><path d="M19.5 5.5V11h-5.4"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.4"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2a1.8 1.8 0 0 0 1.8 1.6h5.8a1.8 1.8 0 0 0 1.8-1.6L17.5 7"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 11v5.5M12 7.8v.4"/></symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 5.5L4.5 12 11 18.5"/></symbol>
+      <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 8.5a14 14 0 0 1 19 0M5.8 12a9.2 9.2 0 0 1 12.4 0M9 15.4a4.4 4.4 0 0 1 6 0"/><circle cx="12" cy="18.6" r="1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 18v-3M9 18v-6M14 18V9M19 18V5"/></symbol>
+      <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2.5" y="8" width="16" height="8" rx="2.4"/><path d="M21.5 11v2"/><rect x="4.5" y="10" width="9" height="4" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.6"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.6 12S6.1 5.9 12 5.9 21.4 12 21.4 12 17.9 18.1 12 18.1 2.6 12 2.6 12Z"/><circle cx="12" cy="12" r="3.1"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5L10.2 13.8M20.5 3.5l-6.4 17-3.9-6.7-6.7-3.9 17-6.4Z"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.5 8.5h2.2l1.4-2h7.8l1.4 2h2.2a1.8 1.8 0 0 1 1.8 1.8v7.4a1.8 1.8 0 0 1-1.8 1.8H4.5a1.8 1.8 0 0 1-1.8-1.8v-7.4a1.8 1.8 0 0 1 1.8-1.8Z"/><circle cx="12" cy="13.8" r="3.2"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.5-5.6 6.5-10.3A6.5 6.5 0 0 0 5.5 10.7C5.5 15.4 12 21 12 21Z"/><circle cx="12" cy="10.5" r="2.3"/></symbol>
+      <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6.5l9-2v11"/><circle cx="6.8" cy="18" r="2.2"/><circle cx="15.8" cy="15.5" r="2.2"/></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M10.5 9.5l4.5 2.5-4.5 2.5v-5Z"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.6"/><path d="M3.8 7l8.2 6 8.2-6"/></symbol>
+      <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.6"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 17l5-5 3.5 3.5L16 12l4 5"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v15.5H7a2.5 2.5 0 0 0-2.5 2.5V5.5Z"/><path d="M4.5 21A2.5 2.5 0 0 1 7 18.5h12.5"/></symbol>
+      <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M14.5 4.5c3-1.5 5.5-.5 5.5-.5s1 2.5-.5 5.5c-1.6 3.2-5.4 6.2-7.5 7.4l-3-3c1.2-2.1 4.2-5.9 7.5-7.4Z"/><path d="M9 14l-3.5 1L4 17.5l3.5.5.5 3.5 2.5-2.5 1-3.5"/><circle cx="15.8" cy="8.2" r="1.3"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="stage">
+    <div class="device">
+      <div class="device__bezel">
+        <div class="screen" id="screen">
+
+          <div class="statusbar" aria-hidden="true">
+            <span class="statusbar__time">9:41</span>
+            <span class="statusbar__icons">
+              <svg class="i"><use href="#i-signal"/></svg>
+              <svg class="i"><use href="#i-wifi"/></svg>
+              <svg class="i"><use href="#i-battery"/></svg>
+            </span>
+          </div>
+
+          <main class="viewport" id="viewport">
+
+            <!-- ─────────── CHAT ─────────── -->
+            <section class="view is-active" data-screen="chat" aria-label="Chat">
+              <header class="appbar">
+                <div class="appbar__avatar">A</div>
+                <div class="appbar__meta">
+                  <h1 class="appbar__title">Agent <span class="status-dot" id="agentDot"></span></h1>
+                  <p class="appbar__sub" id="agentStatus">Claude 3.5 Sonnet · Ready</p>
+                </div>
+                <div class="appbar__actions">
+                  <button class="icon-btn" data-action="new-chat" aria-label="New chat"><svg class="i"><use href="#i-plus"/></svg></button>
+                  <button class="icon-btn" data-action="go-console" aria-label="Automation console"><svg class="i"><use href="#i-terminal"/></svg></button>
+                </div>
+              </header>
+
+              <div class="screen-share-host" id="screenShareHost" hidden></div>
+              <div class="native-banner-host" id="nativeBannerHost"></div>
+              <div class="live-script-host" id="liveScriptHost" hidden>
+                <div class="live-script">
+                  <div class="live-script__head">
+                    <span class="live-script__dot"></span>
+                    <span>Live script</span>
+                    <span id="liveScriptState">running</span>
+                  </div>
+                  <div class="live-script__lines" id="liveScriptLines"></div>
+                </div>
+              </div>
+
+              <div class="chat-scroll" id="chatScroll">
+                <div class="day-divider"><span>Today</span></div>
+                <div id="messageStream" class="message-stream" aria-live="polite"></div>
+                <div class="chat-tail"></div>
+              </div>
+
+              <div class="composer-wrap">
+                <div class="working" id="working" hidden><span class="working__bar"></span></div>
+                <div class="suggestions" id="suggestions">
+                  <button class="chip" data-prompt="Send a Telegram message to Mom saying I'll be late">Send Telegram to Mom</button>
+                  <button class="chip" data-prompt="Summarize my unread notifications">Summarize notifications</button>
+                  <button class="chip" data-prompt="Build a tiny notes app with a dark UI">Build a notes app</button>
+                  <button class="chip" data-prompt="Create a 10-second product intro animation with text and audio sync">Animate intro</button>
+                  <button class="chip" data-prompt="Open TikTok and scroll for a bit">Open TikTok</button>
+                  <button class="chip" data-prompt="Set a 10 minute timer">Set a timer</button>
+                  <button class="chip chip--at" id="mentionChip"><span class="chip__at">@</span> Mention an app</button>
+                </div>
+                <div class="composer-mentions" id="composerMentions" hidden></div>
+                <form class="composer" id="composer" autocomplete="off">
+                  <button type="button" class="composer__btn" data-action="attach" aria-label="Attach">
+                    <svg class="i"><use href="#i-plus"/></svg>
+                  </button>
+                  <textarea id="composerInput" rows="1" placeholder="Ask Agent… or @ an app" aria-label="Message"></textarea>
+                  <button type="button" class="composer__btn composer__at" data-action="mention" aria-label="Mention an installed app" aria-expanded="false" aria-controls="mentionMenu">@</button>
+                  <button type="button" class="composer__btn" data-action="voice" aria-label="Voice input">
+                    <svg class="i"><use href="#i-mic"/></svg>
+                  </button>
+                  <button type="submit" class="composer__send" id="sendBtn" aria-label="Send" disabled>
+                    <svg class="i"><use href="#i-arrow-up"/></svg>
+                  </button>
+                </form>
+                <div class="mentions" id="mentionMenu" hidden role="listbox" aria-label="Installed apps">
+                  <div class="mentions__head">
+                    <span class="mentions__label">Installed apps</span>
+                    <span class="mentions__count" id="mentionCount">0</span>
+                  </div>
+                  <div class="mentions__list" id="mentionList"></div>
+                  <div class="mentions__foot">
+                    <span>↑↓ navigate</span><span>↵ insert</span><span>esc close</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ─────────── TASKS ─────────── -->
+            <section class="view" data-screen="tasks" aria-label="Tasks">
+              <header class="appbar appbar--plain">
+                <div class="appbar__meta">
+                  <h1 class="appbar__title">Tasks</h1>
+                  <p class="appbar__sub" id="tasksSub">No active tasks</p>
+                </div>
+                <button class="icon-btn" aria-label="Search tasks"><svg class="i"><use href="#i-search"/></svg></button>
+              </header>
+              <div class="scroll">
+                <div class="segmented" id="taskFilter" role="tablist">
+                  <button class="segmented__item is-active" data-filter="all" role="tab">All</button>
+                  <button class="segmented__item" data-filter="running" role="tab">Active</button>
+                  <button class="segmented__item" data-filter="done" role="tab">Done</button>
+                </div>
+                <div class="task-list" id="taskList"></div>
+              </div>
+            </section>
+
+            <!-- ─────────── CONSOLE ─────────── -->
+            <section class="view" data-screen="console" aria-label="Automation console">
+              <header class="appbar appbar--plain">
+                <div class="appbar__meta">
+                  <h1 class="appbar__title">Console</h1>
+                  <p class="appbar__sub"><span class="live-dot"></span><span id="consoleStatus">Live session</span></p>
+                </div>
+                <span class="pill pill--ghost" id="sessionPill">Idle</span>
+              </header>
+              <div class="scroll console">
+                <div class="screen-preview" id="screenPreview">
+                  <div class="screen-preview__head">
+                    <span class="screen-preview__app" id="previewApp">Telegram</span>
+                    <span class="screen-preview__dot"></span>
+                  </div>
+                  <div class="screen-preview__body">
+                    <div class="sp-row"><span class="sp-avatar"></span><div class="sp-lines"><span class="sp-line" style="width:64%"></span><span class="sp-line sp-line--dim" style="width:38%"></span></div></div>
+                    <div class="sp-row"><span class="sp-avatar"></span><div class="sp-lines"><span class="sp-line" style="width:72%"></span><span class="sp-line sp-line--dim" style="width:44%"></span></div></div>
+                    <div class="sp-row"><span class="sp-avatar"></span><div class="sp-lines"><span class="sp-line" style="width:52%"></span><span class="sp-line sp-line--dim" style="width:30%"></span></div></div>
+                    <div class="sp-target" id="previewTarget"><span>Send</span></div>
+                  </div>
+                  <div class="screen-preview__scan"></div>
+                  <span class="screen-preview__badge">LIVE</span>
+                </div>
+
+                <div class="action-badge">
+                  <span class="action-badge__label">Current action</span>
+                  <span class="action-badge__value" id="currentAction">Idle</span>
+                </div>
+
+                <div class="console-controls">
+                  <button class="btn btn--ghost" id="pauseBtn"><svg class="i"><use href="#i-pause"/></svg><span>Pause</span></button>
+                  <button class="btn btn--kill" id="killBtn"><svg class="i"><use href="#i-stop"/></svg><span>STOP</span></button>
+                </div>
+
+                <div class="log-head">
+                  <span>Event stream</span>
+                  <button class="log-clear" id="clearLog">Clear</button>
+                </div>
+                <div class="log" id="log" role="log" aria-live="polite"></div>
+              </div>
+            </section>
+
+            <!-- ─────────── PROVIDERS ─────────── -->
+            <section class="view" data-screen="providers" aria-label="AI providers">
+              <header class="appbar appbar--plain">
+                <div class="appbar__meta">
+                  <h1 class="appbar__title">Providers</h1>
+                  <p class="appbar__sub">Bring your own model</p>
+                </div>
+                <button class="icon-btn" data-action="add-provider" aria-label="Add provider"><svg class="i"><use href="#i-plus"/></svg></button>
+              </header>
+              <div class="scroll">
+                <div class="provider-list" id="providerList"></div>
+                <div class="usage-panel">
+                  <div class="usage-panel__head"><span>This month</span><span class="usage-panel__live"><span class="live-dot"></span>Live</span></div>
+                  <div class="usage-grid">
+                    <div><strong>128</strong><span>Requests</span></div>
+                    <div><strong>412k</strong><span>Tokens</span></div>
+                    <div><strong>$1.84</strong><span>Spend</span></div>
+                  </div>
+                </div>
+                <p class="hint"><svg class="i"><use href="#i-lock"/></svg> Tokens are stored in the Android Keystore and never leave the device unencrypted.</p>
+              </div>
+            </section>
+
+            <!-- ─────────── SETTINGS ─────────── -->
+            <section class="view" data-screen="settings" aria-label="Settings">
+              <header class="appbar appbar--plain">
+                <div class="appbar__meta">
+                  <h1 class="appbar__title">Settings</h1>
+                  <p class="appbar__sub">Agent v0.1 · Black &amp; Gray</p>
+                </div>
+              </header>
+              <div class="scroll">
+                <div class="settings-group">
+                  <button class="settings-row" data-action="add-provider">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-key"/></svg></span>
+                    <span class="settings-row__text"><strong>AI provider</strong><small>Claude 3.5 Sonnet · active</small></span>
+                    <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="settings-row" data-action="permissions">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                    <span class="settings-row__text"><strong>Permissions</strong><small><span id="permCount">3</span> of <span id="permTotal">6</span> granted</small></span>
+                    <span class="mini-badge" id="permBadge">Action needed</span>
+                  </button>
+                  <button class="settings-row" data-action="go-console">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-terminal"/></svg></span>
+                    <span class="settings-row__text"><strong>Automation</strong><small>Accessibility · Overlay · Shizuku</small></span>
+                    <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+
+                <div class="settings-group">
+                  <div class="settings-row settings-row--static">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-moon"/></svg></span>
+                    <span class="settings-row__text"><strong>Appearance</strong><small>Black &amp; Gray · always on</small></span>
+                    <span class="swatch" aria-hidden="true"><i></i><i></i><i></i></span>
+                  </div>
+                  <label class="settings-row">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-shield"/></svg></span>
+                    <span class="settings-row__text"><strong>Confirm dangerous actions</strong><small>Money, delete, send</small></span>
+                    <input type="checkbox" class="switch" checked />
+                  </label>
+                  <label class="settings-row">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-bolt"/></svg></span>
+                    <span class="settings-row__text"><strong>Kill-switch overlay</strong><small>Floating stop button</small></span>
+                    <input type="checkbox" class="switch" checked />
+                  </label>
+                  <label class="settings-row">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-bell"/></svg></span>
+                    <span class="settings-row__text"><strong>Run in background</strong><small>Foreground service</small></span>
+                    <input type="checkbox" class="switch" />
+                  </label>
+                </div>
+
+                <div class="settings-group">
+                  <button class="settings-row" data-action="debug">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-code"/></svg></span>
+                    <span class="settings-row__text"><strong>Developer tools</strong><small>UI tree · prompt · token counter</small></span>
+                    <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="settings-row" data-action="start">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-rocket"/></svg></span>
+                    <span class="settings-row__text"><strong>Get started</strong><small>Apps · permissions · skills</small></span>
+                    <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="settings-row" data-action="onboarding">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-sparkle"/></svg></span>
+                    <span class="settings-row__text"><strong>Setup guide</strong><small>Replay onboarding</small></span>
+                    <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                  <button class="settings-row" data-action="about">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-info"/></svg></span>
+                    <span class="settings-row__text"><strong>About</strong><small>Android AI Agent · 2026</small></span>
+                    <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                  </button>
+                </div>
+                <div class="settings-foot">Built with Kotlin · Compose · Room</div>
+              </div>
+            </section>
+
+            <!-- ─────────── GET STARTED ─────────── -->
+            <section class="view" data-screen="start" aria-label="Get started">
+              <header class="appbar appbar--plain">
+                <button class="icon-btn" data-action="close-start" aria-label="Back">
+                  <svg class="i"><use href="#i-arrow-left"/></svg>
+                </button>
+                <div class="appbar__meta">
+                  <h1 class="appbar__title">Get started</h1>
+                  <p class="appbar__sub" id="startSub">Apps, permissions, skills</p>
+                </div>
+                <span class="pill pill--ghost" id="startProgress">0/4</span>
+              </header>
+              <div class="scroll start-scroll" id="startScroll">
+                <div class="start-hero">
+                  <div class="start-ring" id="startRing" style="--p:0">
+                    <span id="startRingLabel">0%</span>
+                  </div>
+                  <div>
+                    <h2>Set up Agent</h2>
+                    <p>Grant permissions, allow the apps you trust, and load the skills that match them.</p>
+                  </div>
+                </div>
+
+                <section class="start-section">
+                  <div class="start-section__head">
+                    <h3>Installed apps</h3>
+                    <span id="startAppsCount">0 apps</span>
+                  </div>
+                  <div class="start-apps" id="startApps"></div>
+                </section>
+
+                <section class="start-section">
+                  <div class="start-section__head">
+                    <h3>Skills</h3>
+                    <span id="startSkillsCount">0 Skill.md</span>
+                  </div>
+                  <div class="start-skills" id="startSkills"></div>
+                </section>
+
+                <section class="start-section">
+                  <div class="start-section__head">
+                    <h3>Permissions</h3>
+                    <button type="button" id="grantAll">Grant all</button>
+                  </div>
+                  <div class="start-perms" id="startPermissions"></div>
+                </section>
+
+                <section class="start-section">
+                  <div class="start-section__head"><h3>Model</h3><span>BYOK</span></div>
+                  <button class="start-model" id="startModel" data-action="go-providers"></button>
+                </section>
+
+                <section class="start-section">
+                  <div class="start-section__head"><h3>System files</h3><span>read-only</span></div>
+                  <div class="start-system">
+                    <button class="start-file" data-system-file="apps">
+                      <span class="start-file__icon">{ }</span>
+                      <span class="start-file__text"><strong>apps.json</strong><small id="sysAppsMeta">Installed app registry</small></span>
+                      <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                    </button>
+                    <button class="start-file" data-system-file="permissions">
+                      <span class="start-file__icon">[ ]</span>
+                      <span class="start-file__text"><strong>permissions.json</strong><small id="sysPermsMeta">Permission catalog</small></span>
+                      <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                    </button>
+                    <button class="start-file" data-system-file="skills">
+                      <span class="start-file__icon">.md</span>
+                      <span class="start-file__text"><strong>skills/</strong><small id="sysSkillsMeta">Skill.md definitions</small></span>
+                      <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                    </button>
+                  </div>
+                </section>
+
+                <div class="start-cta">
+                  <button class="btn btn--primary" data-action="start-chat">Start chatting</button>
+                  <button class="btn btn--ghost" data-action="start-console">Open console</button>
+                </div>
+                <p class="start-note">Type <strong>@</strong> in the chat composer to call any allowed app.</p>
+              </div>
+            </section>
+
+          </main>
+
+          <nav class="tabbar" id="tabbar" aria-label="Primary">
+            <span class="tabbar__indicator" id="tabIndicator"></span>
+            <button class="tab is-active" data-tab="chat" aria-label="Chat"><svg class="i"><use href="#i-chat"/></svg><span>Chat</span></button>
+            <button class="tab" data-tab="tasks" aria-label="Tasks"><svg class="i"><use href="#i-tasks"/></svg><span>Tasks</span></button>
+            <button class="tab" data-tab="console" aria-label="Console"><svg class="i"><use href="#i-terminal"/></svg><span>Console</span></button>
+            <button class="tab" data-tab="providers" aria-label="Providers"><svg class="i"><use href="#i-key"/></svg><span>Providers</span></button>
+            <button class="tab" data-tab="settings" aria-label="Settings"><svg class="i"><use href="#i-sliders"/></svg><span>Settings</span></button>
+          </nav>
+
+  <!-- ─────────── OVERLAYS ─────────── -->
+  <div class="sheet-layer" id="sheetLayer" hidden>
+    <div class="sheet-backdrop" data-close-sheet></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet__grab" aria-hidden="true"></div>
+      <div class="sheet__head">
+        <h2 class="sheet__title" id="sheetTitle">Title</h2>
+        <button class="icon-btn" data-close-sheet aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet__body" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <div class="dialog-layer" id="dialogLayer" hidden>
+    <div class="dialog-backdrop"></div>
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle">
+      <div class="dialog__icon"><svg class="i"><use href="#i-shield"/></svg></div>
+      <h2 class="dialog__title" id="dialogTitle">Confirm action</h2>
+      <p class="dialog__text" id="dialogText"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--ghost" id="dialogCancel">Cancel</button>
+        <button class="btn btn--primary" id="dialogApprove">Allow</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="onboarding" id="onboarding" hidden>
+    <div class="onboarding__inner">
+      <button class="onboarding__skip" id="onboardSkip">Skip</button>
+      <div class="onboarding__track" id="onboardTrack"></div>
+      <div class="onboarding__art" id="onboardArt"></div>
+      <div class="onboarding__copy">
+        <span class="onboarding__step" id="onboardStep">Step 1 of 4</span>
+        <h2 class="onboarding__title" id="onboardTitle">Welcome</h2>
+        <p class="onboarding__text" id="onboardText"></p>
+      </div>
+      <div class="onboarding__actions">
+        <button class="btn btn--ghost" id="onboardBack">Back</button>
+        <button class="btn btn--primary" id="onboardNext">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+        </div>
+      </div>
+      <div class="device__shadow" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <script src="assets/js/workflow.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

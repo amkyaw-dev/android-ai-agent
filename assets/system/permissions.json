@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "permissions": [
+    {
+      "id": "accessibility",
+      "label": "Accessibility service",
+      "group": "Core",
+      "description": "Read the UI tree and perform taps, types, and swipes.",
+      "risk": "high",
+      "required": true,
+      "default": true
+    },
+    {
+      "id": "overlay",
+      "label": "Display over other apps",
+      "group": "Core",
+      "description": "Floating kill switch and live progress.",
+      "risk": "medium",
+      "required": true,
+      "default": true
+    },
+    {
+      "id": "notifications",
+      "label": "Notification access",
+      "group": "Core",
+      "description": "Read and summarize alerts.",
+      "risk": "medium",
+      "required": true,
+      "default": true
+    },
+    {
+      "id": "usage",
+      "label": "Usage access",
+      "group": "System",
+      "description": "Detect the foreground app.",
+      "risk": "low",
+      "required": false,
+      "default": false
+    },
+    {
+      "id": "ime",
+      "label": "Agent keyboard",
+      "group": "System",
+      "description": "Type into any text field.",
+      "risk": "medium",
+      "required": false,
+      "default": false
+    },
+    {
+      "id": "shizuku",
+      "label": "Shizuku",
+      "group": "Advanced",
+      "description": "ADB-level actions without root.",
+      "risk": "high",
+      "required": false,
+      "default": false
+    },
+    {
+      "id": "location",
+      "label": "Location",
+      "group": "Sensitive",
+      "description": "Find nearby places and start navigation.",
+      "risk": "high",
+      "required": false,
+      "default": false
+    },
+    {
+      "id": "camera",
+      "label": "Camera",
+      "group": "Sensitive",
+      "description": "Capture a photo on request.",
+      "risk": "high",
+      "required": false,
+      "default": false
+    },
+    {
+      "id": "microphone",
+      "label": "Microphone",
+      "group": "Sensitive",
+      "description": "Voice input for the composer.",
+      "risk": "high",
+      "required": false,
+      "default": false
+    },
+    {
+      "id": "contacts",
+      "label": "Contacts",
+      "group": "Sensitive",
+      "description": "Resolve names before sending a message.",
+      "risk": "high",
+      "required": false,
+      "default": false
+    },
+    {
+      "id": "storage",
+      "label": "Photos and files",
+      "group": "Sensitive",
+      "description": "Open the gallery and attach files.",
+      "risk": "medium",
+      "required": false,
+      "default": false
+    }
+  ]
+}

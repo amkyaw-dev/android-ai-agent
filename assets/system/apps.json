@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "updated": "2026-12-19",
+  "apps": [
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "mention": "Telegram",
+      "package": "org.telegram.messenger",
+      "glyph": "send",
+      "category": "Messaging",
+      "description": "Send and read messages, manage chats and groups.",
+      "permissions": [
+        "accessibility"
+      ],
+      "skills": [
+        "telegram"
+      ],
+      "installed": true
+    },
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp",
+      "mention": "WhatsApp",
+      "package": "com.whatsapp",
+      "glyph": "chat",
+      "category": "Messaging",
+      "description": "Open WhatsApp chats and send messages with confirmation.",
+      "permissions": [
+        "accessibility",
+        "contacts"
+      ],
+      "skills": [
+        "whatsapp"
+      ],
+      "installed": true
+    },
+    {
+      "id": "tiktok",
+      "name": "TikTok",
+      "mention": "TikTok",
+      "package": "com.zhiliaoapp.musically",
+      "glyph": "music",
+      "category": "Social",
+      "description": "Open TikTok and scroll the For You feed.",
+      "permissions": [
+        "accessibility"
+      ],
+      "skills": [
+        "tiktok"
+      ],
+      "installed": true
+    },
+    {
+      "id": "chrome",
+      "name": "Chrome",
+      "mention": "Chrome",
+      "package": "com.android.chrome",
+      "glyph": "globe",
+      "category": "Browser",
+      "description": "Search the web, open links, and read pages.",
+      "permissions": [
+        "accessibility"
+      ],
+      "skills": [
+        "browser"
+      ],
+      "installed": true
+    },
+    {
+      "id": "maps",
+      "name": "Google Maps",
+      "mention": "Maps",
+      "package": "com.google.android.apps.maps",
+      "glyph": "pin",
+      "category": "Navigation",
+      "description": "Find places, check traffic, and start navigation.",
+      "permissions": [
+        "accessibility",
+        "location"
+      ],
+      "skills": [
+        "maps"
+      ],
+      "installed": true
+    },
+    {
+      "id": "camera",
+      "name": "Camera",
+      "mention": "Camera",
+      "package": "com.android.camera",
+      "glyph": "camera",
+      "category": "Capture",
+      "description": "Open the camera and capture a photo.",
+      "permissions": [
+        "camera",
+        "storage"
+      ],
+      "skills": [
+        "camera"
+      ],
+      "installed": true
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "mention": "Spotify",
+      "package": "com.spotify.music",
+      "glyph": "music",
+      "category": "Music",
+      "description": "Play, pause, and skip music in Spotify.",
+      "permissions": [
+        "accessibility"
+      ],
+      "skills": [
+        "music"
+      ],
+      "installed": true
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "mention": "YouTube",
+      "package": "com.google.android.youtube",
+      "glyph": "video",
+      "category": "Video",
+      "description": "Search and play documentary, life, anime, developer, short-film, and cartoon video.",
+      "permissions": [
+        "accessibility"
+      ],
+      "skills": [
+        "video"
+      ],
+      "installed": true
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "mention": "Gmail",
+      "package": "com.google.android.gm",
+      "glyph": "mail",
+      "category": "Mail",
+      "description": "Read the inbox and draft email in Gmail.",
+      "permissions": [
+        "accessibility"
+      ],
+      "skills": [
+        "mail"
+      ],
+      "installed": true
+    },
+    {
+      "id": "clock",
+      "name": "Clock",
+      "mention": "Clock",
+      "package": "com.google.android.deskclock",
+      "glyph": "clock",
+      "category": "Utilities",
+      "description": "Set timers, alarms, and stopwatches.",
+      "permissions": [
+        "accessibility"
+      ],
+      "skills": [
+        "timer"
+      ],
+      "installed": true
+    },
+    {
+      "id": "photos",
+      "name": "Photos",
+      "mention": "Photos",
+      "package": "com.google.android.apps.photos",
+      "glyph": "photo",
+      "category": "Photos",
+      "description": "Find and open photos in the gallery.",
+      "permissions": [
+        "storage"
+      ],
+      "skills": [
+        "photos"
+      ],
+      "installed": true
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "mention": "Settings",
+      "package": "com.android.settings",
+      "glyph": "sliders",
+      "category": "System",
+      "description": "Toggle Wi-Fi, brightness, and other system settings.",
+      "permissions": [
+        "accessibility"
+      ],
+      "skills": [
+        "settings"
+      ],
+      "installed": true
+    },
+    {
+      "id": "motion",
+      "name": "Motion",
+      "mention": "Motion",
+      "package": "dev.agent.motion",
+      "glyph": "play",
+      "category": "Creative",
+      "description": "Build scene-based animation scripts with keyframes, transitions, and audio sync.",
+      "permissions": [
+        "accessibility"
+      ],
+      "skills": [
+        "animation"
+      ],
+      "installed": true
+    }
+  ]
+}
