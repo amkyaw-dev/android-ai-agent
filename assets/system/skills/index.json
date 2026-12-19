@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "id": "telegram",
+      "name": "Telegram Messaging",
+      "description": "Read chats, draft replies, and send messages in Telegram.",
+      "file": "assets/system/skills/telegram.md",
+      "apps": [
+        "telegram"
+      ],
+      "permissions": [
+        "accessibility"
+      ],
+      "tools": [
+        "open_app",
+        "click_by_text",
+        "type_text",
+        "click"
+      ],
+      "risk": "confirm-send"
+    },
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp Messaging",
+      "description": "Open WhatsApp chats and send messages with confirmation.",
+      "file": "assets/system/skills/whatsapp.md",
+      "apps": [
+        "whatsapp"
+      ],
+      "permissions": [
+        "accessibility",
+        "contacts"
+      ],
+      "tools": [
+        "open_app",
+        "click_by_text",
+        "type_text",
+        "click"
+      ],
+      "risk": "confirm-send"
+    },
+    {
+      "id": "tiktok",
+      "name": "TikTok Feed",
+      "description": "Open TikTok and scroll the For You feed.",
+      "file": "assets/system/skills/tiktok.md",
+      "apps": [
+        "tiktok"
+      ],
+      "permissions": [
+        "accessibility"
+      ],
+      "tools": [
+        "open_app",
+        "swipe",
+        "get_ui_tree"
+      ],
+      "risk": "low"
+    },
+    {
+      "id": "browser",
+      "name": "Chrome Browsing",
+      "description": "Search the web, open links, and read pages in Chrome.",
+      "file": "assets/system/skills/browser.md",
+      "apps": [
+        "chrome"
+      ],
+      "permissions": [
+        "accessibility"
+      ],
+      "tools": [
+        "open_app",
+        "click_by_text",
+        "type_text",
+        "get_ui_tree"
+      ],
+      "risk": "read-only"
+    },
+    {
+      "id": "maps",
+      "name": "Maps Navigation",
+      "description": "Find places, check traffic, and start navigation.",
+      "file": "assets/system/skills/maps.md",
+      "apps": [
+        "maps"
+      ],
+      "permissions": [
+        "accessibility",
+        "location"
+      ],
+      "tools": [
+        "open_app",
+        "click_by_text",
+        "type_text",
+        "get_ui_tree"
+      ],
+      "risk": "confirm-navigation"
+    },
+    {
+      "id": "camera",
+      "name": "Camera Capture",
+      "description": "Open the camera and capture a photo.",
+      "file": "assets/system/skills/camera.md",
+      "apps": [
+        "camera"
+      ],
+      "permissions": [
+        "camera",
+        "storage"
+      ],
+      "tools": [
+        "open_app",
+        "click",
+        "get_ui_tree"
+      ],
+      "risk": "confirm-capture"
+    },
+    {
+      "id": "music",
+      "name": "Spotify Playback",
+      "description": "Play, pause, and skip music in Spotify.",
+      "file": "assets/system/skills/music.md",
+      "apps": [
+        "spotify"
+      ],
+      "permissions": [
+        "accessibility"
+      ],
+      "tools": [
+        "open_app",
+        "click_by_text",
+        "get_ui_tree"
+      ],
+      "risk": "low"
+    },
+    {
+      "id": "video",
+      "name": "YouTube Playback",
+      "description": "Search, plan, and play documentary, life, anime, developer, short-film, and cartoon video.",
+      "file": "assets/system/skills/video.md",
+      "apps": [
+        "youtube"
+      ],
+      "permissions": [
+        "accessibility"
+      ],
+      "tools": [
+        "open_app",
+        "click_by_text",
+        "type_text",
+        "get_ui_tree",
+        "read_screen"
+      ],
+      "risk": "low"
+    },
+    {
+      "id": "mail",
+      "name": "Gmail Draft",
+      "description": "Read the inbox and draft email in Gmail.",
+      "file": "assets/system/skills/mail.md",
+      "apps": [
+        "gmail"
+      ],
+      "permissions": [
+        "accessibility"
+      ],
+      "tools": [
+        "open_app",
+        "click_by_text",
+        "type_text",
+        "click"
+      ],
+      "risk": "confirm-send"
+    },
+    {
+      "id": "timer",
+      "name": "Clock and Timers",
+      "description": "Set timers and alarms in Clock.",
+      "file": "assets/system/skills/timer.md",
+      "apps": [
+        "clock"
+      ],
+      "permissions": [
+        "accessibility"
+      ],
+      "tools": [
+        "open_app",
+        "set_timer",
+        "click_by_text"
+      ],
+      "risk": "low"
+    },
+    {
+      "id": "photos",
+      "name": "Photos Gallery",
+      "description": "Find and open photos in the gallery.",
+      "file": "assets/system/skills/photos.md",
+      "apps": [
+        "photos"
+      ],
+      "permissions": [
+        "storage"
+      ],
+      "tools": [
+        "open_app",
+        "click_by_text",
+        "get_ui_tree"
+      ],
+      "risk": "read-only"
+    },
+    {
+      "id": "settings",
+      "name": "System Settings",
+      "description": "Toggle Wi-Fi, brightness, and other system settings.",
+      "file": "assets/system/skills/settings.md",
+      "apps": [
+        "settings"
+      ],
+      "permissions": [
+        "accessibility"
+      ],
+      "tools": [
+        "open_app",
+        "click_by_text",
+        "get_ui_tree"
+      ],
+      "risk": "confirm-toggle"
+    }
+  ]
+}
