@@ -30,6 +30,577 @@ const TOOL_ICONS = {
 
 class Aborted extends Error {}
 
+/* ── AI providers ──────────────────────────────────────── */
+
+const PROVIDER_STORAGE = 'agent.providers.v1';
+const SETTINGS_STORAGE = 'agent.settings.v1';
+
+function loadSettings() {
+  try {
+    return { confirmDangerous: true, killSwitch: true, background: false, ...JSON.parse(localStorage.getItem(SETTINGS_STORAGE) || '{}') };
+  } catch (err) {
+    return { confirmDangerous: true, killSwitch: true, background: false };
+  }
+}
+
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_STORAGE, JSON.stringify(state.settings)); } catch (err) { /* storage unavailable */ }
+}
+
+function hasBridge(name) {
+  return Boolean(window.AndroidAgent && typeof window.AndroidAgent[name] === 'function');
+}
+
+const PROVIDER_DEFAULTS = {
+  openai: { name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  anthropic: { name: 'Anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-3-5-sonnet-latest' },
+  gemini: { name: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.0-flash' },
+  replicate: { name: 'Replicate', baseUrl: 'https://api.replicate.com/v1', model: 'meta/meta-llama-3-70b-instruct' },
+};
+
+const PROVIDER_PRESETS = [
+  { id: 'groq', group: 'Free tier / rate-limited', name: 'Groq', kind: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.1-8b-instant', note: 'Free tier; very fast LPU inference.' },
+  { id: 'modelscope', group: 'Free tier / rate-limited', name: 'ModelScope', kind: 'openai', baseUrl: 'https://api-inference.modelscope.cn/v1', model: 'Qwen/Qwen2.5-7B-Instruct', note: 'Free quota; Qwen and DeepSeek models.' },
+  { id: 'cloudflare', group: 'Free tier / rate-limited', name: 'Cloudflare Workers AI', kind: 'openai', baseUrl: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1', model: '@cf/meta/llama-3.1-8b-instruct', note: 'Replace {ACCOUNT_ID} with your Cloudflare account ID; use an API token as the key.' },
+  { id: 'google', group: 'Free tier / rate-limited', name: 'Google AI Studio', kind: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.0-flash', note: 'Free tier; create a Gemini API key in Google AI Studio.' },
+  { id: 'openrouter', group: 'Free tier / rate-limited', name: 'OpenRouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct:free', note: 'Use a :free model for the free tier; other models use credits.' },
+  { id: 'mistral', group: 'Free tier / rate-limited', name: 'Mistral (La Plateforme)', kind: 'openai', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', note: 'Experiment/free tier; rate-limited.' },
+  { id: 'cohere', group: 'Free tier / rate-limited', name: 'Cohere', kind: 'openai', baseUrl: 'https://api.cohere.ai/compatibility/v1', model: 'command-r-plus-08-2024', note: 'Trial key; uses Cohere’s OpenAI-compatibility endpoint.' },
+  { id: 'requesty', group: 'Free tier / rate-limited', name: 'Requesty', kind: 'openai', baseUrl: 'https://router.requesty.ai/v1', model: 'openai/gpt-4o-mini', note: 'Router; change the model to any supported route.' },
+  { id: 'sambanova', group: 'Free tier / rate-limited', name: 'SambaNova', kind: 'openai', baseUrl: 'https://api.sambanova.ai/v1', model: 'Meta-Llama-3.1-8B-Instruct', note: 'Free tier; rate-limited.' },
+  { id: 'cerebras', group: 'Trial credit / developer sandbox', name: 'Cerebras', kind: 'openai', baseUrl: 'https://api.cerebras.ai/v1', model: 'llama3.1-8b', note: 'Developer tier; trial credits.' },
+  { id: 'nvidia', group: 'Trial credit / developer sandbox', name: 'NVIDIA NIM', kind: 'openai', baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'meta/llama-3.1-8b-instruct', note: 'NVIDIA Developer Program; trial credits.' },
+  { id: 'replicate', group: 'Trial credit / developer sandbox', name: 'Replicate', kind: 'replicate', baseUrl: 'https://api.replicate.com/v1', model: 'meta/meta-llama-3-70b-instruct', note: 'Trial credits; uses Replicate’s native predictions API with a JSON plan prompt.' },
+  { id: 'chatanyware', group: 'Trial credit / developer sandbox', name: 'ChatAnywhere', kind: 'openai', baseUrl: 'https://api.chatanywhere.tech/v1', model: 'gpt-4o-mini', note: 'Third-party proxy; free/limited quota and its own terms.' },
+  { id: 'openai', group: 'Direct', name: 'OpenAI', kind: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', note: '' },
+  { id: 'anthropic', group: 'Direct', name: 'Anthropic', kind: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-3-5-sonnet-latest', note: '' },
+];
+
+const PROVIDER_TOOLS = [
+  { type: 'function', function: { name: 'get_device_state', description: 'Read the current device state (screen, lock, network).', parameters: { type: 'object', properties: {} } } },
+  { type: 'function', function: { name: 'open_app', description: 'Open an installed Android app by name or package.', parameters: { type: 'object', properties: { app: { type: 'string', description: 'App name or package, e.g. Telegram' } }, required: ['app'] } } },
+  { type: 'function', function: { name: 'click_by_text', description: 'Tap the first visible UI element whose text matches.', parameters: { type: 'object', properties: { text: { type: 'string', description: 'Exact or partial visible text' } }, required: ['text'] } } },
+  { type: 'function', function: { name: 'click', description: 'Tap absolute screen coordinates.', parameters: { type: 'object', properties: { x: { type: 'integer' }, y: { type: 'integer' } }, required: ['x', 'y'] } } },
+  { type: 'function', function: { name: 'type_text', description: 'Type text into the focused field.', parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } } },
+  { type: 'function', function: { name: 'swipe', description: 'Swipe the screen in a direction.', parameters: { type: 'object', properties: { direction: { type: 'string', enum: ['up', 'down', 'left', 'right'] }, distance: { type: 'integer', description: 'Pixels; default 600' } }, required: ['direction'] } } },
+  { type: 'function', function: { name: 'set_timer', description: 'Open the clock and start a timer.', parameters: { type: 'object', properties: { minutes: { type: 'integer', description: 'Timer length in minutes' } }, required: ['minutes'] } } },
+  { type: 'function', function: { name: 'get_ui_tree', description: 'Read the current screen accessibility tree.', parameters: { type: 'object', properties: {} } } },
+  { type: 'function', function: { name: 'get_notifications', description: 'Read notifications. Requires notification access.', parameters: { type: 'object', properties: {} } } },
+  { type: 'function', function: { name: 'global_action', description: 'Press home or back.', parameters: { type: 'object', properties: { action: { type: 'string', enum: ['home', 'back'] } }, required: ['action'] } } },
+];
+
+const PROVIDER_SYSTEM = `You are Agent, an Android on-device assistant. Turn the user's request into a short sequence of tool calls. Use ONLY the provided tools. Every tool call performs a real accessibility action on the phone. Do not invent actions, results, or permissions. For sending messages or destructive actions, include a click_by_text step with the send/delete label; the app will ask the user to confirm. If the request cannot be done with these tools, reply with a short explanation and no tool calls. Keep the plan to 12 steps or fewer.`;
+
+function providerResult(tool, args) {
+  const a = args || {};
+  if (tool === 'open_app') return `Opening ${a.app || a.package || 'the app'}…`;
+  if (tool === 'click_by_text') return `Tapping "${a.text || 'the target'}"…`;
+  if (tool === 'type_text') return 'Typing the text…';
+  if (tool === 'swipe') return `Swiping ${a.direction || 'up'}…`;
+  if (tool === 'set_timer') return 'Setting a timer…';
+  if (tool === 'get_ui_tree') return 'Reading the screen…';
+  if (tool === 'get_device_state') return 'Checking device state…';
+  if (tool === 'get_notifications') return 'Reading notifications…';
+  if (tool === 'global_action') return `Going ${a.action || 'back'}…`;
+  return `Running ${tool}…`;
+}
+
+function providerCallsToPlan(calls, finalText) {
+  const steps = [];
+  let app = 'Agent';
+  (calls || []).slice(0, 12).forEach((call) => {
+    if (!call || !PROVIDER_TOOLS.some((t) => t.function.name === call.name)) return;
+    const args = call.args && typeof call.args === 'object' ? call.args : {};
+    const step = { tool: call.name, args: JSON.stringify(args), result: providerResult(call.name, args), delay: 260 };
+    if (call.name === 'click_by_text' && /send|delete|pay|buy|order|confirm/i.test(args.text || '')) {
+      step.confirm = `Send "${args.text}"?`;
+      step.approve = 'Send';
+    }
+    steps.push(step);
+    if (app === 'Agent' && call.name === 'open_app') app = args.app || args.package || 'Agent';
+  });
+  return {
+    app,
+    steps,
+    final: finalText || (steps.length ? 'Done. The on-device steps are complete.' : 'Done.'),
+    cancelled: 'Cancelled.',
+    killed: 'Stopped.',
+  };
+}
+
+function normalizeProviderPlan(raw) {
+  if (!raw || !raw.ok) throw new Error((raw && raw.error) || 'Provider request failed');
+  const steps = (raw.steps || []).map((step) => ({
+    tool: step.tool,
+    args: typeof step.args === 'string' ? step.args : JSON.stringify(step.args || {}),
+    result: step.result || providerResult(step.tool, {}),
+    confirm: step.confirm,
+    approve: step.approve,
+    delay: 260,
+  }));
+  return {
+    app: raw.app || 'Agent',
+    steps,
+    final: raw.final || 'Done.',
+    cancelled: 'Cancelled.',
+    killed: 'Stopped.',
+  };
+}
+
+function safeJson(text) {
+  try { return JSON.parse(text || '{}'); } catch (err) { return {}; }
+}
+
+function loadLocalProviders() {
+  try {
+    const list = JSON.parse(localStorage.getItem(PROVIDER_STORAGE) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch (err) {
+    return [];
+  }
+}
+
+function saveLocalProviders(list) {
+  try { localStorage.setItem(PROVIDER_STORAGE, JSON.stringify(list)); } catch (err) { /* storage unavailable */ }
+}
+
+function trimUrl(url) {
+  return String(url || '').trim().replace(/\/+$/, '');
+}
+
+async function browserPlan(prompt, provider, tools = PROVIDER_TOOLS) {
+  const key = provider.key || (loadLocalProviders().find((p) => p.id === provider.id) || {}).key || '';
+  if (!key) throw new Error('Add an API key for this provider');
+  const kind = provider.kind || 'openai';
+  const base = trimUrl(provider.baseUrl || PROVIDER_DEFAULTS[kind]?.baseUrl || '');
+  const model = provider.model || PROVIDER_DEFAULTS[kind]?.model || '';
+  if (!base || !model) throw new Error('Base URL and model are required');
+  const started = performance.now();
+
+  if (kind === 'replicate') {
+    return browserReplicatePlan(prompt, provider, key, base, model, tools, started);
+  }
+
+  if (kind === 'anthropic') {
+    const anthropicTools = tools.map((t) => ({
+      name: t.function.name,
+      description: t.function.description,
+      input_schema: t.function.parameters || { type: 'object' },
+    }));
+    const body = {
+      model,
+      max_tokens: 1024,
+      system: PROVIDER_SYSTEM,
+      messages: [{ role: 'user', content: prompt }],
+    };
+    if (anthropicTools.length) body.tools = anthropicTools;
+    const url = base.endsWith('/v1') ? `${base}/messages` : `${base}/v1/messages`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error?.message || `Provider HTTP ${res.status}`);
+    const content = data.content || [];
+    const calls = content.filter((c) => c.type === 'tool_use').map((c) => ({ name: c.name, args: c.input || {} }));
+    const finalText = content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
+    const plan = providerCallsToPlan(calls, finalText);
+    plan.latency = Math.round(performance.now() - started);
+    return plan;
+  }
+
+  if (kind === 'gemini') {
+    const declarations = tools.map((t) => ({
+      name: t.function.name,
+      description: t.function.description,
+      parameters: t.function.parameters || { type: 'object' },
+    }));
+    const body = {
+      system_instruction: { parts: [{ text: PROVIDER_SYSTEM }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    };
+    if (declarations.length) {
+      body.tools = [{ function_declarations: declarations }];
+      body.tool_config = { function_calling_config: { mode: 'AUTO' } };
+    }
+    const prefix = base.endsWith('/v1beta') ? base : `${base}/v1beta`;
+    const url = `${prefix}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error?.message || `Provider HTTP ${res.status}`);
+    const parts = data.candidates?.[0]?.content?.parts || [];
+    const calls = parts.filter((p) => p.functionCall).map((p) => ({ name: p.functionCall.name, args: p.functionCall.args || {} }));
+    const finalText = parts.filter((p) => p.text).map((p) => p.text).join('\n');
+    const plan = providerCallsToPlan(calls, finalText);
+    plan.latency = Math.round(performance.now() - started);
+    return plan;
+  }
+
+  const body = {
+    model,
+    temperature: 0.2,
+    messages: [
+      { role: 'system', content: PROVIDER_SYSTEM },
+      { role: 'user', content: prompt },
+    ],
+  };
+  if (tools.length) {
+    body.tools = tools;
+    body.tool_choice = 'auto';
+  }
+  const res = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error?.message || `Provider HTTP ${res.status}`);
+  const message = data.choices?.[0]?.message || {};
+  const calls = (message.tool_calls || []).map((c) => ({ name: c.function?.name, args: safeJson(c.function?.arguments) }));
+  const plan = providerCallsToPlan(calls, message.content || '');
+  plan.latency = Math.round(performance.now() - started);
+  return plan;
+}
+
+function parsePlanJson(text) {
+  const raw = String(text || '');
+  const start = raw.indexOf('{');
+  const end = raw.lastIndexOf('}');
+  if (start < 0 || end <= start) return { calls: [], final: raw.trim() };
+  try {
+    const data = JSON.parse(raw.slice(start, end + 1));
+    const calls = Array.isArray(data.calls)
+      ? data.calls.map((call) => ({ name: call.name, args: call.args || call.arguments || {} }))
+      : [];
+    return { calls, final: data.final || '' };
+  } catch (err) {
+    return { calls: [], final: raw.trim() };
+  }
+}
+
+async function browserReplicatePlan(prompt, provider, key, base, model, tools, started) {
+  const toolList = tools.map((t) => t.function);
+  const instruction = `${PROVIDER_SYSTEM}\n\nAvailable tools:\n${JSON.stringify(toolList)}\n\nReturn ONLY JSON in this shape: {"calls":[{"name":"tool_name","args":{}}],"final":"short reply"}. No markdown, no prose outside the JSON.`;
+  const res = await fetch(`${base}/models/${model}/predictions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${key}`,
+      Prefer: 'wait',
+    },
+    body: JSON.stringify({
+      input: {
+        prompt: `${instruction}\n\nUser request: ${prompt}`,
+        max_tokens: 1024,
+        temperature: 0.2,
+      },
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.detail || data?.error || `Provider HTTP ${res.status}`);
+  const output = Array.isArray(data.output) ? data.output.join('') : String(data.output || '');
+  const parsed = parsePlanJson(output);
+  const plan = providerCallsToPlan(parsed.calls, parsed.final);
+  plan.latency = Math.round(performance.now() - started);
+  return plan;
+}
+
+async function browserTest(provider) {
+  const started = performance.now();
+  const plan = await browserPlan('Reply with the single word OK.', provider, []);
+  return { ok: true, message: plan.final || 'Connected', latency: Math.round(performance.now() - started) };
+}
+
+const providerApi = {
+  async list() {
+    if (hasBridge('listProviders')) {
+      const res = JSON.parse(window.AndroidAgent.listProviders() || '{}');
+      if (!res.ok) throw new Error(res.error || 'Could not read providers');
+      return res.providers || [];
+    }
+    return loadLocalProviders().map((p) => ({ ...p, hasKey: Boolean(p.key) }));
+  },
+  async save(provider) {
+    if (hasBridge('saveProvider')) {
+      const res = JSON.parse(window.AndroidAgent.saveProvider(JSON.stringify(provider)) || '{}');
+      if (!res.ok) throw new Error(res.error || 'Could not save provider');
+      return res.provider;
+    }
+    const list = loadLocalProviders();
+    const id = provider.id || `${provider.kind || 'openai'}-${Date.now()}`;
+    const index = list.findIndex((p) => p.id === id);
+    const existing = index >= 0 ? list[index] : null;
+    const saved = {
+      id,
+      kind: provider.kind || 'openai',
+      name: provider.name || 'Provider',
+      baseUrl: trimUrl(provider.baseUrl || ''),
+      model: provider.model || '',
+      key: provider.key || (existing ? existing.key : ''),
+      active: true,
+    };
+    list.forEach((p) => { p.active = false; });
+    if (index >= 0) list[index] = saved; else list.unshift(saved);
+    saveLocalProviders(list);
+    return { ...saved, key: undefined, hasKey: Boolean(saved.key) };
+  },
+  async remove(id) {
+    if (hasBridge('deleteProvider')) {
+      const res = JSON.parse(window.AndroidAgent.deleteProvider(id) || '{}');
+      if (!res.ok) throw new Error(res.error || 'Could not remove provider');
+      return res;
+    }
+    saveLocalProviders(loadLocalProviders().filter((p) => p.id !== id));
+    return { ok: true };
+  },
+  async activate(id) {
+    if (hasBridge('setActiveProvider')) {
+      const res = JSON.parse(window.AndroidAgent.setActiveProvider(id) || '{}');
+      if (!res.ok) throw new Error(res.error || 'Could not activate provider');
+      return res;
+    }
+    const list = loadLocalProviders();
+    list.forEach((p) => { p.active = p.id === id; });
+    saveLocalProviders(list);
+    return { ok: true };
+  },
+  async test(provider) {
+    if (hasBridge('testProvider')) {
+      const res = JSON.parse(window.AndroidAgent.testProvider(JSON.stringify(provider)) || '{}');
+      if (!res.ok) throw new Error(res.error || 'Provider test failed');
+      return res;
+    }
+    return browserTest(provider);
+  },
+  async plan(prompt, provider) {
+    if (hasBridge('plan')) {
+      const raw = JSON.parse(window.AndroidAgent.plan(prompt, JSON.stringify(PROVIDER_TOOLS), provider.id) || '{}');
+      return normalizeProviderPlan(raw);
+    }
+    return browserPlan(prompt, provider);
+  },
+};
+
+async function loadProviders() {
+  let cloud = [];
+  try {
+    cloud = await providerApi.list();
+  } catch (err) {
+    console.warn('provider list failed', err);
+  }
+  const onDevice = { id: 'on-device', kind: 'on-device', name: 'On-device', letter: 'A', model: 'Deterministic planner', status: 'Ready', active: false, local: true };
+  const providers = [onDevice, ...cloud.map((p) => ({
+    ...p,
+    letter: (p.name || 'P').charAt(0).toUpperCase(),
+    status: p.hasKey ? 'Ready' : 'No key',
+  }))];
+  const activeCloud = providers.find((p) => p.kind !== 'on-device' && p.active);
+  providers.forEach((p) => { p.active = activeCloud ? p.id === activeCloud.id : p.kind === 'on-device'; });
+  state.providers = providers;
+  const active = providers.find((p) => p.active) || onDevice;
+  state.provider = { name: active.name, model: active.model };
+  renderProviders();
+  updateSettingsProvider();
+  setAgentStatus(active.kind === 'on-device' ? 'On-device · Ready' : `${active.name} · Ready`);
+}
+
+function updateSettingsProvider() {
+  const el = $('#settingsProvider');
+  if (!el) return;
+  const active = state.providers.find((p) => p.active);
+  el.textContent = active ? `${active.name} · ${active.model}` : 'On-device · no key';
+}
+
+function renderProviders() {
+  const list = $('#providerList');
+  if (!list) return;
+  list.innerHTML = state.providers.map((p, i) => `
+    <button class="provider-card ${p.active ? 'is-active' : ''} ${p.status === 'No key' ? 'is-muted' : ''}" data-provider="${esc(p.id)}" style="animation-delay:${i * 45}ms">
+      <span class="provider-card__logo">${esc(p.letter || (p.name || 'P').charAt(0))}</span>
+      <span class="provider-card__text">
+        <span class="provider-card__name">${esc(p.name)}</span>
+        <span class="provider-card__meta">${esc(p.model)} · ${esc(p.status || 'Ready')}</span>
+      </span>
+      <span class="provider-card__right">
+        ${p.active ? `<span class="check-badge">${icon('check')}</span>` : ''}
+        ${p.kind !== 'on-device' ? `<span class="provider-card__edit" data-edit="${esc(p.id)}" role="button" tabindex="0">Edit</span>` : ''}
+      </span>
+    </button>`).join('');
+}
+
+function openProviderSheet(editId) {
+  const existing = state.providers.find((p) => p.id === editId && p.kind !== 'on-device');
+  const kind = existing ? existing.kind : 'openai';
+  const defaults = PROVIDER_DEFAULTS[kind] || PROVIDER_DEFAULTS.openai;
+  const name = existing ? existing.name : defaults.name;
+  const baseUrl = existing ? existing.baseUrl : defaults.baseUrl;
+  const model = existing ? existing.model : defaults.model;
+  const keyPlaceholder = existing && existing.hasKey ? 'Saved key — leave blank to keep' : 'API key';
+  const presetGroups = [...new Set(PROVIDER_PRESETS.map((p) => p.group))];
+  const presetOptions = presetGroups.map((group) => `<optgroup label="${esc(group)}">${PROVIDER_PRESETS.filter((p) => p.group === group).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</optgroup>`).join('');
+
+  const html = `
+    <div class="field">
+      <label class="field__label" for="providerPreset">Quick add</label>
+      <select class="field__select" id="providerPreset">
+        <option value="">Choose a provider…</option>
+        ${presetOptions}
+      </select>
+    </div>
+    <p class="provider-note" id="providerNote"></p>
+    <div class="field">
+      <span class="field__label">Provider type</span>
+      <div class="seg-pills" id="providerTypes">
+        ${Object.entries(PROVIDER_DEFAULTS).map(([id, d]) => `<button type="button" class="seg-pill ${id === kind ? 'is-active' : ''}" data-type="${id}">${esc(d.name)}</button>`).join('')}
+      </div>
+    </div>
+    <div class="field">
+      <label class="field__label" for="providerName">Display name</label>
+      <input class="field__input" id="providerName" value="${esc(name)}" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label class="field__label" for="providerBase">Base URL</label>
+      <input class="field__input" id="providerBase" value="${esc(baseUrl)}" placeholder="https://api.openai.com/v1" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="field">
+      <label class="field__label" for="providerModel">Model</label>
+      <input class="field__input" id="providerModel" value="${esc(model)}" placeholder="gpt-4o-mini" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="field">
+      <label class="field__label" for="providerKey">API key</label>
+      <div class="token-wrap">
+        <input class="field__input" id="providerKey" type="password" placeholder="${esc(keyPlaceholder)}" autocomplete="off" spellcheck="false" />
+        <button type="button" class="token-toggle" id="tokenToggle" aria-label="Show key">${icon('lock')}</button>
+      </div>
+    </div>
+    <div class="test-row">
+      <button type="button" class="btn btn--ghost" id="testConn" style="flex:0 0 auto;height:38px;padding:0 14px">Test connection</button>
+      <span class="test-result" id="testResult"></span>
+    </div>
+    <button type="button" class="btn btn--primary" id="saveProvider" style="width:100%">${existing ? 'Save changes' : 'Add provider'}</button>
+    ${existing ? '<button type="button" class="btn btn--ghost" id="deleteProvider" style="width:100%;margin-top:8px;color:#ff8b8f">Remove provider</button>' : ''}
+    <p class="hint">${icon('lock')} Keys are encrypted with the Android Keystore in the app. The browser preview keeps them in this browser only.</p>`;
+
+  openSheet(existing ? 'Edit provider' : 'Add provider', html, (body) => {
+    const readConfig = () => {
+      const type = body.querySelector('#providerTypes .seg-pill.is-active')?.dataset.type || 'openai';
+      return {
+        id: existing ? existing.id : '',
+        kind: type,
+        name: body.querySelector('#providerName').value.trim() || PROVIDER_DEFAULTS[type].name,
+        baseUrl: body.querySelector('#providerBase').value.trim(),
+        model: body.querySelector('#providerModel').value.trim(),
+        key: body.querySelector('#providerKey').value.trim(),
+      };
+    };
+
+    body.querySelector('#providerPreset').addEventListener('change', (e) => {
+      const preset = PROVIDER_PRESETS.find((p) => p.id === e.target.value);
+      if (!preset) return;
+      body.querySelector('#providerName').value = preset.name;
+      body.querySelector('#providerBase').value = preset.baseUrl;
+      body.querySelector('#providerModel').value = preset.model;
+      $$('.seg-pill', body).forEach((b) => b.classList.toggle('is-active', b.dataset.type === preset.kind));
+      body.querySelector('#providerNote').textContent = preset.note || '';
+      const result = body.querySelector('#testResult');
+      result.className = 'test-result';
+      result.textContent = '';
+    });
+
+    body.querySelector('#providerTypes').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-pill');
+      if (!btn) return;
+      const type = btn.dataset.type;
+      const d = PROVIDER_DEFAULTS[type];
+      $$('.seg-pill', body).forEach((b) => b.classList.toggle('is-active', b === btn));
+      body.querySelector('#providerName').value = d.name;
+      body.querySelector('#providerBase').value = d.baseUrl;
+      body.querySelector('#providerModel').value = d.model;
+      body.querySelector('#providerPreset').value = '';
+      body.querySelector('#providerNote').textContent = '';
+      const result = body.querySelector('#testResult');
+      result.className = 'test-result';
+      result.textContent = '';
+    });
+
+    body.querySelector('#tokenToggle').addEventListener('click', () => {
+      const field = body.querySelector('#providerKey');
+      const showing = field.type === 'text';
+      field.type = showing ? 'password' : 'text';
+      body.querySelector('#tokenToggle').innerHTML = icon(showing ? 'lock' : 'eye');
+    });
+
+    body.querySelector('#testConn').addEventListener('click', async () => {
+      const btn = body.querySelector('#testConn');
+      const result = body.querySelector('#testResult');
+      const config = readConfig();
+      if (!config.baseUrl || !config.model || (!config.key && !(existing && existing.hasKey))) {
+        result.className = 'test-result is-err';
+        result.textContent = 'Base URL, model and key are required';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Testing…';
+      result.className = 'test-result';
+      result.textContent = '';
+      try {
+        const res = await providerApi.test(config);
+        result.className = 'test-result is-ok';
+        result.innerHTML = `${icon('check')} Connected · ${res.latency || 0} ms`;
+        log('ok', `provider test ok · ${config.name}`);
+      } catch (err) {
+        result.className = 'test-result is-err';
+        result.textContent = err.message || 'Provider test failed';
+        log('warn', `provider test failed · ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Test connection';
+      }
+    });
+
+    body.querySelector('#saveProvider').addEventListener('click', async () => {
+      const config = readConfig();
+      if (!config.baseUrl || !config.model) {
+        toast('Base URL and model are required');
+        return;
+      }
+      if (!config.key && !(existing && existing.hasKey)) {
+        toast('API key is required');
+        return;
+      }
+      try {
+        await providerApi.save(config);
+        await loadProviders();
+        closeSheet();
+        toast(existing ? 'Provider updated' : 'Provider added');
+        log('ok', `provider saved · ${config.name} · ${config.model}`);
+      } catch (err) {
+        toast(err.message || 'Could not save provider');
+      }
+    });
+
+    const remove = body.querySelector('#deleteProvider');
+    if (remove) {
+      remove.addEventListener('click', async () => {
+        try {
+          await providerApi.remove(existing.id);
+          await loadProviders();
+          closeSheet();
+          toast('Provider removed');
+        } catch (err) {
+          toast(err.message || 'Could not remove provider');
+        }
+      });
+    }
+  });
+}
+
 /* ── State ─────────────────────────────────────────────── */
 
 const state = {
@@ -39,10 +610,11 @@ const state = {
   killed: false,
   runToken: 0,
   filter: 'all',
-  provider: { name: 'On-device', model: 'Android accessibility' },
+  provider: { name: 'On-device', model: 'Deterministic planner' },
   providers: [
-    { id: 'on-device', name: 'On-device', letter: 'A', model: 'Android accessibility', status: 'Ready', active: true },
+    { id: 'on-device', kind: 'on-device', name: 'On-device', letter: 'A', model: 'Deterministic planner', status: 'Ready', active: true, local: true },
   ],
+  settings: loadSettings(),
   permissions: {
     accessibility: true,
     overlay: true,
@@ -353,7 +925,7 @@ function createRunPanel(plan, task) {
   body.appendChild(wfWrap);
 
   const workflow = new window.AgentWorkflow(wfWrap.querySelector('[data-wf-host]'), {
-    compact: true,
+    compact: false,
     plan,
     taskId: task ? task.id : '',
   });
@@ -712,11 +1284,16 @@ function startScreenShareCard(assistant) {
   const empty = card.querySelector('.screen-share__empty');
   let stopped = false;
   let timer = null;
-  if (supported) {
-    try { window.AndroidAgent.startScreenShare(); } catch (err) { /* native not ready */ }
-  }
+  let started = false;
+  const ensureStarted = () => {
+    if (!supported || started || stopped) return;
+    try { started = window.AndroidAgent.startScreenShare(); } catch (err) { /* native not ready */ }
+    if (started) stateEl.textContent = 'waiting for first frame…';
+  };
+  ensureStarted();
   const tick = () => {
     if (stopped) return;
+    ensureStarted();
     try {
       const frame = window.AndroidAgent.getScreenFrame();
       if (frame) {
@@ -754,16 +1331,34 @@ function setupNativeBanner() {
   host.appendChild(banner);
   const text = banner.querySelector('#nativeBannerText');
   const btn = banner.querySelector('#nativeBannerBtn');
+  const isEnabled = () => window.AndroidAgent.isAccessibilityEnabled
+    ? window.AndroidAgent.isAccessibilityEnabled()
+    : Boolean(window.AndroidAgent.isReady && window.AndroidAgent.isReady());
+  const isConnected = () => window.AndroidAgent.isConnected
+    ? window.AndroidAgent.isConnected()
+    : isEnabled();
   const update = () => {
-    const ready = Boolean(window.AndroidAgent.isReady && window.AndroidAgent.isReady());
-    banner.classList.toggle('is-ready', ready);
-    text.textContent = ready ? 'Accessibility ready · screen share + floating bubble' : 'Accessibility off · enable to control apps';
-    btn.textContent = ready ? 'Bubble' : 'Enable';
+    const enabled = isEnabled();
+    const connected = isConnected();
+    banner.classList.toggle('is-ready', connected);
+    text.textContent = connected
+      ? 'Accessibility ready · screen share + floating bubble'
+      : enabled
+        ? 'Accessibility enabled · connecting…'
+        : 'Accessibility off · enable to control apps';
+    btn.textContent = connected ? 'Bubble' : enabled ? 'Connecting…' : 'Enable';
+    btn.disabled = enabled && !connected;
   };
   btn.addEventListener('click', () => {
-    if (!window.AndroidAgent.isReady || !window.AndroidAgent.isReady()) {
+    const enabled = isEnabled();
+    const connected = isConnected();
+    if (!enabled) {
       window.AndroidAgent.openAccessibilitySettings();
       toast('Enable Agent in Accessibility settings');
+      return;
+    }
+    if (!connected) {
+      toast('Accessibility is enabled · connecting…');
       return;
     }
     window.AndroidAgent.showFloatingIcon();
@@ -858,7 +1453,18 @@ async function runAgent(prompt) {
     return;
   }
 
-  const plan = buildPlan(prompt);
+  let plan = null;
+  const activeProvider = state.providers.find((p) => p.active && p.kind !== 'on-device');
+  if (activeProvider) {
+    setAgentStatus(`Thinking with ${activeProvider.name}…`);
+    try {
+      plan = await providerApi.plan(prompt, activeProvider);
+    } catch (err) {
+      log('warn', `provider failed · ${err.message}`);
+      toast(`Provider failed: ${err.message}`);
+    }
+  }
+  if (!plan) plan = buildPlan(prompt);
   if (plan.blocked) {
     const assistant = addAssistantMessage();
     assistant.addBubble(plan.blocked);
@@ -888,7 +1494,7 @@ async function runAgent(prompt) {
     thinking.remove();
 
     if (window.AndroidAgent) {
-      window.AndroidAgent.showFloatingIcon();
+      if (state.settings.killSwitch) window.AndroidAgent.showFloatingIcon();
       screenShare = startScreenShareCard(assistant);
     }
     panel = createRunPanel(plan, task);
@@ -898,7 +1504,7 @@ async function runAgent(prompt) {
     for (let i = 0; i < plan.steps.length; i++) {
       const step = plan.steps[i];
 
-      if (step.confirm) {
+      if (step.confirm && state.settings.confirmDangerous) {
         const approved = await confirmDialog({
           title: 'Confirm action',
           text: step.confirm,
@@ -906,6 +1512,8 @@ async function runAgent(prompt) {
         });
         if (!approved) throw new Aborted('cancelled');
         log('action', 'user approved confirmation');
+      } else if (step.confirm) {
+        log('warn', 'confirmation skipped by setting');
       }
 
       const card = createToolCard(step);
@@ -1495,74 +2103,96 @@ $('#clearLog').addEventListener('click', () => {
 
 /* ── Providers ─────────────────────────────────────────── */
 
-function renderProviders() {
-  const list = $('#providerList');
-  if (!list) return;
-  list.innerHTML = state.providers
-    .map((p, i) => `
-      <button class="provider-card ${p.active ? 'is-active' : ''} ${p.status === 'Not configured' ? 'is-muted' : ''}" data-provider="${p.id}" style="animation-delay:${i * 45}ms">
-        <span class="provider-card__logo">${p.letter}</span>
-        <span class="provider-card__text">
-          <span class="provider-card__name">${esc(p.name)}</span>
-          <span class="provider-card__meta">${esc(p.model)} · ${esc(p.status)}</span>
-        </span>
-        <span class="provider-card__right">${p.active ? `<span class="check-badge">${icon('check')}</span>` : ''}</span>
-      </button>`)
-    .join('');
-}
-
-$('#providerList').addEventListener('click', (e) => {
+$('#providerList').addEventListener('click', async (e) => {
+  const edit = e.target.closest('[data-edit]');
+  if (edit) {
+    openProviderSheet(edit.dataset.edit);
+    return;
+  }
   const card = e.target.closest('.provider-card');
   if (!card) return;
   const provider = state.providers.find((p) => p.id === card.dataset.provider);
   if (!provider) return;
-  state.providers.forEach((p) => (p.active = p.id === provider.id));
+  try {
+    await providerApi.activate(provider.id);
+  } catch (err) {
+    toast(err.message || 'Could not activate provider');
+    return;
+  }
+  state.providers.forEach((p) => { p.active = p.id === provider.id; });
   state.provider = { name: provider.name, model: provider.model };
   renderProviders();
+  updateSettingsProvider();
   setAgentStatus(`${provider.name} · Ready`);
+  toast(`${provider.name} active`);
 });
 
 function openAboutSheet() {
   const html = `
     <div class="detail-stats">
       <div class="detail-stat"><strong>0.1</strong><span>Version</span></div>
-      <div class="detail-stat"><strong>56</strong><span>Modules</span></div>
-      <div class="detail-stat"><strong>615</strong><span>Files</span></div>
+      <div class="detail-stat"><strong>Java</strong><span>Native bridge</span></div>
+      <div class="detail-stat"><strong>Apache-2.0</strong><span>License</span></div>
     </div>
-    <p class="hint" style="padding-top:0">${icon('sparkle')} Agent is a local-first Android AI agent. It reads the screen through accessibility, plans with your own model, and acts only after your confirmation for sensitive steps.</p>
+    <p class="hint" style="padding-top:0">${icon('sparkle')} Agent is an Android WebView app with a real AccessibilityService. It can use the on-device deterministic planner or your own OpenAI-compatible, Anthropic, or Gemini provider. Every action runs on this device; sensitive sends ask for confirmation.</p>
     <div class="settings-group" style="margin-top:4px">
-      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('code')}</span><span class="settings-row__text"><strong>Kotlin · Compose · Room</strong><small>Hilt · Coroutines · OkHttp</small></span></div>
+      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('code')}</span><span class="settings-row__text"><strong>Android · WebView · AccessibilityService</strong><small>Real on-device actions · screen share · overlay</small></span></div>
+      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('bolt')}</span><span class="settings-row__text"><strong>Java 17 · Gradle 8.9 · API 35</strong><small>minSdk 26 · targetSdk 35</small></span></div>
       <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('moon')}</span><span class="settings-row__text"><strong>Black &amp; Gray</strong><small>Single theme · no accent colours</small></span></div>
     </div>
-    <p class="hint">${icon('lock')} Tokens never touch Room, DataStore, or logs. Provider screens use FLAG_SECURE.</p>`;
+    <div class="settings-group" style="margin-top:4px">
+      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('user')}</span><span class="settings-row__text"><strong>Admin</strong><small>amkyaw-dev</small></span></div>
+      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('globe')}</span><span class="settings-row__text"><strong>GitHub</strong><small>github.com/amkyaw-dev</small></span></div>
+      <div class="settings-row settings-row--static"><span class="settings-row__icon">${icon('send')}</span><span class="settings-row__text"><strong>Contact / Issues</strong><small>github.com/amkyaw-dev/android-ai-agent/issues</small></span></div>
+    </div>
+    <p class="hint">${icon('lock')} Provider keys are stored in Android Keystore-backed encrypted preferences. There is no demo mode or fake task history.</p>`;
   openSheet('About Agent', html);
 }
 
 function openDebugSheet() {
-  const rows = [
-    ['UI tree viewer', '42 nodes · 6 clickable'],
-    ['Prompt viewer', '2,184 tokens · system + tools'],
-    ['Token counter', '38% of 128k context'],
-    ['Tool tester', 'Run any tool manually'],
-    ['Permission dashboard', '3 of 6 granted'],
-  ];
   const html = `
     <div class="settings-group" style="margin:0">
-      ${rows
-        .map(
-          ([title, desc]) => `
-        <button class="settings-row" data-debug="${esc(title)}">
-          <span class="settings-row__icon">${icon('code')}</span>
-          <span class="settings-row__text"><strong>${title}</strong><small>${desc}</small></span>
-          <svg class="i chev"><use href="#i-chevron-right"/></svg>
-        </button>`
-        )
-        .join('')}
-    </div>`;
+      <button class="settings-row" data-debug="ui-tree">
+        <span class="settings-row__icon">${icon('eye')}</span>
+        <span class="settings-row__text"><strong>UI tree</strong><small>Read the real accessibility tree</small></span>
+        <svg class="i chev"><use href="#i-chevron-right"/></svg>
+      </button>
+      <button class="settings-row" data-debug="device">
+        <span class="settings-row__icon">${icon('phone')}</span>
+        <span class="settings-row__text"><strong>Device state</strong><small>Screen, lock and network</small></span>
+        <svg class="i chev"><use href="#i-chevron-right"/></svg>
+      </button>
+      <button class="settings-row" data-debug="tools">
+        <span class="settings-row__icon">${icon('bolt')}</span>
+        <span class="settings-row__text"><strong>Provider tools</strong><small>The exact tool schema sent to the model</small></span>
+        <svg class="i chev"><use href="#i-chevron-right"/></svg>
+      </button>
+      <button class="settings-row" data-debug="console">
+        <span class="settings-row__icon">${icon('terminal')}</span>
+        <span class="settings-row__text"><strong>Event log</strong><small>Open the live automation console</small></span>
+        <svg class="i chev"><use href="#i-chevron-right"/></svg>
+      </button>
+    </div>
+    <p class="hint">${icon('info')} Real bridge output. No mock values.</p>`;
   openSheet('Developer tools', html, (body) => {
-    body.addEventListener('click', (e) => {
+    body.addEventListener('click', async (e) => {
       const row = e.target.closest('[data-debug]');
-      if (row) toast(`${row.dataset.debug} · opened in console`);
+      if (!row) return;
+      const kind = row.dataset.debug;
+      if (kind === 'console') { closeSheet(); switchTab('console'); return; }
+      if (kind === 'tools') {
+        openSheet('Provider tools', `<pre class="debug-pre">${esc(JSON.stringify(PROVIDER_TOOLS.map((t) => t.function), null, 2))}</pre><p class="hint">${icon('info')} These are the tools sent to the provider.</p>`);
+        return;
+      }
+      if (!hasNative()) { toast('Enable on-device control first'); return; }
+      const tool = kind === 'ui-tree' ? 'get_ui_tree' : 'get_device_state';
+      try {
+        const raw = window.AndroidAgent.execute(tool, '{}');
+        openSheet(tool === 'get_ui_tree' ? 'UI tree' : 'Device state', `<pre class="debug-pre">${esc(raw)}</pre>`);
+        log('sys', `debug · ${tool}`);
+      } catch (err) {
+        toast(err.message || 'Debug action failed');
+      }
     });
   });
 }
@@ -1626,6 +2256,43 @@ function updatePermissionBadge() {
     badge.classList.remove('is-ok');
   }
 }
+
+
+/* ── Settings actions ──────────────────────────────────── */
+
+document.addEventListener('click', (e) => {
+  const trigger = e.target.closest('[data-action]');
+  if (!trigger) return;
+  const action = trigger.dataset.action;
+
+  if (action === 'new-chat') {
+    if (state.running) return toast('Stop the current run first');
+    [...state.workflows].forEach((workflow) => workflow.destroy());
+    state.workflows.clear();
+    const shareHost = $('#screenShareHost');
+    if (shareHost) { shareHost.hidden = true; shareHost.innerHTML = ''; }
+    const scriptHost = $('#liveScriptHost');
+    const scriptLines = $('#liveScriptLines');
+    if (scriptHost) scriptHost.hidden = true;
+    if (scriptLines) scriptLines.innerHTML = '';
+    $('#messageStream').innerHTML = '';
+    $('#suggestions').hidden = false;
+    greet();
+    toast('New chat');
+  }
+  if (action === 'go-console') switchTab('console');
+  if (action === 'go-providers') switchTab('providers');
+  if (action === 'add-provider') openProviderSheet();
+  if (action === 'permissions') openPermissionsSheet();
+  if (action === 'onboarding') startOnboarding();
+  if (action === 'start') showStart();
+  if (action === 'close-start') closeStart();
+  if (action === 'start-chat') { switchTab('chat'); input.focus(); }
+  if (action === 'start-console') switchTab('console');
+  if (action === 'mention') openMentionAtCursor();
+  if (action === 'about') openAboutSheet();
+  if (action === 'debug') openDebugSheet();
+});
 
 /* ── Sheet plumbing ────────────────────────────────────── */
 
@@ -2293,9 +2960,50 @@ function greet() {
 
 async function init() {
   await loadSystem();
-  renderProviders();
+  await loadProviders();
   renderTasks();
   updatePermissionBadge();
+
+  const confirmToggle = $('#settingConfirm');
+  if (confirmToggle) {
+    confirmToggle.checked = state.settings.confirmDangerous;
+    confirmToggle.addEventListener('change', () => {
+      state.settings.confirmDangerous = confirmToggle.checked;
+      saveSettings();
+      toast(confirmToggle.checked ? 'Dangerous actions will ask first' : 'Dangerous actions run without a prompt');
+    });
+  }
+  const killToggle = $('#settingKillSwitch');
+  if (killToggle) {
+    killToggle.checked = state.settings.killSwitch;
+    killToggle.addEventListener('change', () => {
+      state.settings.killSwitch = killToggle.checked;
+      saveSettings();
+      toast(killToggle.checked ? 'Floating kill switch on' : 'Floating kill switch off');
+    });
+  }
+  const backgroundToggle = $('#settingBackground');
+  if (backgroundToggle) {
+    backgroundToggle.checked = Boolean(state.settings.background);
+    const applyBackground = (enabled) => {
+      if (!hasBridge('setBackgroundMode')) {
+        toast('Foreground service is available in the Android app');
+        return;
+      }
+      try {
+        window.AndroidAgent.setBackgroundMode(enabled);
+        toast(enabled ? 'Background service on' : 'Background service off');
+      } catch (err) {
+        toast(err.message || 'Could not change background mode');
+      }
+    };
+    backgroundToggle.addEventListener('change', () => {
+      state.settings.background = backgroundToggle.checked;
+      saveSettings();
+      applyBackground(backgroundToggle.checked);
+    });
+    if (state.settings.background) applyBackground(true);
+  }
 
   state.logs = [
     { t: clock(), tag: 'sys', message: 'agent ready' },

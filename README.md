@@ -12,8 +12,8 @@
 <p align="center">
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?logo=android&logoColor=white" />
   <img alt="API 26+" src="https://img.shields.io/badge/API-26%2B-6ee7ff" />
-  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-f0a060" />
-  <img alt="No cloud model" src="https://img.shields.io/badge/Cloud-none-8ef0c0" />
+  <img alt="Java 17" src="https://img.shields.io/badge/Java-17-f0a060" />
+  <img alt="Bring your own provider" src="https://img.shields.io/badge/AI%20Provider-BYO-6ee7ff" />
   <img alt="Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue" />
 </p>
 
@@ -30,12 +30,17 @@
   <tr>
     <td align="center"><img src="docs/screenshots/01-chat.png" width="210" alt="Chat and starter commands" /><br/><sub><b>Chat</b> — real starter commands</sub></td>
     <td align="center"><img src="docs/screenshots/02-mention.png" width="210" alt="Mention an installed app" /><br/><sub><b>@ mention</b> — call an installed app</sub></td>
-    <td align="center"><img src="docs/screenshots/07-runtime.png" width="210" alt="On-device runtime" /><br/><sub><b>Runtime</b> — local, no cloud model</sub></td>
+    <td align="center"><img src="docs/screenshots/07-ai-provider.png" width="210" alt="AI Provider screen" /><br/><sub><b>AI Provider</b> — on-device or your model</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/03-native-run.png" width="210" alt="Live run with screen share and live script" /><br/><sub><b>Live run</b> — screen share + script</sub></td>
+    <td align="center"><img src="docs/screenshots/03-native-run.png" width="210" alt="Live run with screen share, workflow animation, and live script" /><br/><sub><b>Live run</b> — real workflow animation</sub></td>
     <td align="center"><img src="docs/screenshots/04-confirm.png" width="210" alt="Confirmation before sending" /><br/><sub><b>Confirm</b> — asks before sending</sub></td>
     <td align="center"><img src="docs/screenshots/06-live-script.png" width="210" alt="Completed live script" /><br/><sub><b>Live script</b> — every step, live</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/08-settings.png" width="210" alt="Settings with real toggles" /><br/><sub><b>Settings</b> — real toggles</sub></td>
+    <td align="center"><img src="docs/screenshots/09-provider-sheet.png" width="210" alt="Add an AI provider" /><br/><sub><b>Add provider</b> — 15 presets + Keystore</sub></td>
+    <td align="center"><img src="docs/screenshots/10-about.png" width="210" alt="About with admin and contact" /><br/><sub><b>About</b> — admin + contact</sub></td>
   </tr>
 </table>
 
@@ -52,7 +57,10 @@
 | **Floating bot** | A small floating icon (the uploaded Android-head icon) appears over other apps; the service draws tap arrows on the target. |
 | **Confirm before send** | Messages, sends, and other sensitive steps pause for an explicit **Send / Allow** confirmation. |
 | **Ask, don't fake** | If a step needs a permission, a missing app, or manual input, the agent shows a toast, asks in chat, and continues the remaining steps. |
-| **No cloud model** | The runtime is local. There is no API key, no token spend, and no simulated LLM provider. |
+| **AI Provider** | Use the on-device deterministic planner or add your own **OpenAI-compatible**, **Anthropic**, **Gemini**, or **Replicate** provider. The **Quick add** list has 15 presets (Groq, ModelScope, Cloudflare Workers AI, Google AI Studio, OpenRouter, Mistral, Cohere, Requesty, SambaNova, Cerebras, NVIDIA NIM, Replicate, ChatAnywhere, plus OpenAI/Anthropic). The provider receives the real tool schema and returns real tool calls; the app executes them. |
+| **Real-time workflow** | The full workflow animation runs inside the Chat Body at the bottom of the run panel. Nodes, particles, and step state are driven by the actual `agent_activity` events. |
+| **Run in background** | The optional foreground service keeps the automation process alive when you leave the app and shows a status notification. |
+| **Real settings** | AI provider, confirm-dangerous, kill-switch overlay, background service, permissions, developer tools, and About with admin/contact are wired to real behaviour. |
 | **@ mention** | Type `@` in the composer to scope a request to an installed app and its Skill.md. |
 
 ## Architecture
@@ -61,6 +69,10 @@
 flowchart LR
   UI["Chat UI<br/>index.html + app.js"] -->|JS bridge| B["AgentBridge.java"]
   B --> S["AgentAccessibilityService.java"]
+  B --> P["ProviderClient.java<br/>OpenAI · Anthropic · Gemini"]
+  P -->|HTTPS| C["Your model"]
+  B --> K["ProviderStore.java<br/>EncryptedSharedPreferences"]
+  B --> R["AgentRunService.java<br/>foreground service"]
   S -->|AccessibilityNodeInfo + gestures| A["Other apps"]
   S -->|TYPE_ACCESSIBILITY_OVERLAY| O["Floating bot + arrows"]
   S -->|takeScreenshot| F["Screen frames"]
@@ -68,7 +80,7 @@ flowchart LR
   S -->|step result JSON| UI
 ```
 
-The UI is a WebView with a black-and-gray "AI Studio smooth" theme. `AgentBridge.java` exposes a small JavaScript API (`execute`, `getScreenFrame`, `showFloatingIcon`, `openAccessibilitySettings`). `AgentAccessibilityService.java` performs the actions on the main thread and returns `{ ok, message, needsUser }`.
+The UI is a WebView with a black-and-gray "AI Studio smooth" theme. `AgentBridge.java` exposes a small JavaScript API (`execute`, `getScreenFrame`, `showFloatingIcon`, `openAccessibilitySettings`, `plan`, `listProviders`, `saveProvider`, `testProvider`, `setBackgroundMode`). `AgentAccessibilityService.java` performs the actions on the main thread and returns `{ ok, message, needsUser }`. `ProviderClient.java` calls the configured provider over HTTPS; `ProviderStore.java` keeps keys in Android Keystore-backed encrypted preferences.
 
 ## How a step runs
 
@@ -80,6 +92,8 @@ sequenceDiagram
   participant S as AccessibilityService
   participant A as Target app
   U->>UI: open Telegram / tap Mom
+  UI->>B: AndroidAgent.plan(prompt, tools)
+  B-->>UI: real tool calls from the active provider
   UI->>B: AndroidAgent.execute(tool, args)
   B->>S: run on main thread
   S->>A: performAction / dispatchGesture
@@ -101,7 +115,7 @@ python3 -m http.server 12000
 # open http://localhost:12000/?native=1
 ```
 
-The browser preview is the same UI. It cannot execute Android actions, so when you try a command it shows the **On-device control is not ready** message instead of simulating a run.
+The browser preview is the same UI. It cannot execute Android actions, so when you try a command it shows the **On-device control is not ready** message instead of simulating a run. The AI Provider screen still works for adding and testing providers; in the browser the key stays in this browser's localStorage.
 
 ### Build the Android app
 
@@ -128,10 +142,41 @@ This repository does not include a Gradle wrapper, so use your installed `gradle
 2. Open **Agent** and tap **On-device control → Enable**.
 3. In **Settings → Accessibility**, enable **Agent**.
 4. Allow **Display over other apps** so the floating bot and kill switch can appear.
-5. On Android 11+, accept the screen-capture prompt when the first run starts.
+5. On Android 11+, screen frames come from the accessibility screenshot API — no extra capture prompt. If an OEM blocks it, the frame stays blank while the steps still run.
 6. Try a command. The floating bot appears, the Chat Body shows screen share and the live script, and the agent asks before sending.
 
 The floating bubble and the **STOP** control are the kill switch. Stopping a run cancels the remaining steps immediately.
+
+### AI Provider
+
+1. Open **AI** → **+**.
+2. Choose **OpenAI-compatible**, **Anthropic**, or **Gemini**.
+3. Enter the base URL, model, and API key; tap **Test connection**, then **Add provider**.
+4. The active provider plans tool calls. If it fails or returns no usable calls, the app falls back to the on-device planner.
+
+In the APK, keys are stored in Android Keystore-backed encrypted preferences. The browser preview uses localStorage.
+
+### Provider presets
+
+| Group | Providers |
+| --- | --- |
+| Free tier / rate-limited | Groq, ModelScope, Cloudflare Workers AI, Google AI Studio, OpenRouter, Mistral (La Plateforme), Cohere, Requesty, SambaNova |
+| Trial credit / developer sandbox | Cerebras, NVIDIA NIM, Replicate, ChatAnywhere |
+| Direct | OpenAI, Anthropic |
+
+- **Cloudflare Workers AI:** replace `{ACCOUNT_ID}` in the base URL with your account ID; use an API token as the key.
+- **OpenRouter:** the preset uses a `:free` model; change it for paid models.
+- **Replicate:** uses Replicate's native predictions API with a JSON-plan prompt, not OpenAI tool calling.
+- **ChatAnywhere:** a third-party proxy with its own free/limited quota and terms.
+- Quotas, models, and free-tier rules are controlled by each provider and can change. The app does not bundle any provider keys or credits.
+
+### Accessibility readiness
+
+The app checks the system's enabled accessibility service, not only the live connection. If the service is enabled but still binding, the banner shows **Connecting…** instead of asking you to enable it again. The action bridge also waits briefly for the service and reports a clear "connecting" message instead of a false "Accessibility is off".
+
+### Run in background
+
+**Settings → Run in background** starts a foreground service with a notification. The automation process stays alive when you leave the app; turn it off from the same switch.
 
 ## Supported commands
 
@@ -154,8 +199,8 @@ The floating bubble and the **STOP** control are the kill switch. Stopping a run
 index.html                         Chat UI shell
 assets/
   css/app.css                      Black & gray theme, live script, screen share
-  js/app.js                        Chat, command planner, native bridge calls
-  js/workflow.js                   Run-panel animation
+  js/app.js                        Chat, provider UI, planner, native bridge calls
+  js/workflow.js                   Inline run-panel animation
   icon/agent-icon.png              Uploaded launcher / floating-bot icon
   system/apps.json                 Installed-app registry
   system/permissions.json          Permission catalog
@@ -165,6 +210,9 @@ android/
     MainActivity.java              WebView + bridge registration
     AgentBridge.java               @JavascriptInterface surface
     AgentAccessibilityService.java Accessibility actions, overlay, screen capture
+    ProviderStore.java             Keystore-backed provider registry
+    ProviderClient.java            OpenAI / Anthropic / Gemini tool calling
+    AgentRunService.java           Optional foreground service
   app/src/main/res/                Launcher icon, themes, strings
 docs/screenshots/                  README screenshots
 ```
@@ -173,10 +221,19 @@ docs/screenshots/                  README screenshots
 
 - **Powerful permissions.** Accessibility, overlay, and screen capture can control other apps. Enable them only on a device you own and understand.
 - **Prototype, not production.** This is a debug APK and a focused prototype; it has not been hardened for the Play Store or for untrusted third-party apps.
-- **No LLM planner.** Commands are mapped by a deterministic planner. An unrecognised request falls back to reading the current screen and device state; it is never guessed or simulated.
+- **Planner choice.** The on-device deterministic planner covers the listed commands. A configured provider can plan other supported tool sequences; if the provider fails or returns no usable tool calls, the app falls back to the deterministic planner. There is no hidden mock model.
+- **Provider keys.** In the APK, keys are stored with `EncryptedSharedPreferences` (Android Keystore). In the browser preview, keys stay in this browser's localStorage. The provider is called over HTTPS; network access is required.
+- **Foreground service.** The optional background service shows a notification; turn it off from Settings.
+- **Third-party providers.** Groq, ModelScope, Cloudflare, Google AI Studio, OpenRouter, Mistral, Cohere, Requesty, SambaNova, Cerebras, NVIDIA NIM, Replicate, and ChatAnywhere are external services. Requests go directly to the provider you select; review their terms and data policies. The app does not include keys or free-tier credits.
 - **No notification listener.** Notification summaries are not implemented.
 - **OEM differences.** Some manufacturers restrict `takeScreenshot` or accessibility gestures. If a step cannot run, the agent asks you to do it manually and continues.
 - **No demo mode.** There are no hidden demo links, mock bridge, simulated taps, or fake task history in the app.
+
+## Admin & contact
+
+- **Admin:** [amkyaw-dev](https://github.com/amkyaw-dev)
+- **GitHub:** https://github.com/amkyaw-dev
+- **Contact / issues:** https://github.com/amkyaw-dev/android-ai-agent/issues
 
 ## License
 

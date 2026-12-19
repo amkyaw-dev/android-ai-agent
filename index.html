@@ -8,7 +8,7 @@
   <title>Agent · AI Studio</title>
   <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
   <link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600&f[]=satoshi@400,500,700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/css/app.css?v=6" />
+  <link rel="stylesheet" href="assets/css/app.css?v=8" />
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
@@ -190,25 +190,26 @@
               </div>
             </section>
 
-            <!-- ─────────── PROVIDERS ─────────── -->
-            <section class="view" data-screen="providers" aria-label="On-device runtime">
+            <!-- ─────────── AI PROVIDER ─────────── -->
+            <section class="view" data-screen="providers" aria-label="AI provider">
               <header class="appbar appbar--plain">
                 <div class="appbar__meta">
-                  <h1 class="appbar__title">Runtime</h1>
-                  <p class="appbar__sub">On-device accessibility</p>
+                  <h1 class="appbar__title">AI Provider</h1>
+                  <p class="appbar__sub">Bring your own model</p>
                 </div>
+                <button class="icon-btn" data-action="add-provider" aria-label="Add provider"><svg class="i"><use href="#i-plus"/></svg></button>
               </header>
               <div class="scroll">
                 <div class="provider-list" id="providerList"></div>
                 <div class="usage-panel">
-                  <div class="usage-panel__head"><span>This session</span><span class="usage-panel__live"><span class="live-dot"></span>Local</span></div>
+                  <div class="usage-panel__head"><span>This session</span><span class="usage-panel__live"><span class="live-dot"></span>Live</span></div>
                   <div class="usage-grid">
                     <div><strong id="statActions">0</strong><span>Actions</span></div>
                     <div><strong id="statTasks">0</strong><span>Tasks</span></div>
                     <div><strong id="statApps">0</strong><span>Apps</span></div>
                   </div>
                 </div>
-                <p class="hint"><svg class="i"><use href="#i-shield"/></svg> The agent runs locally through Android accessibility. No cloud model is configured.</p>
+                <p class="hint"><svg class="i"><use href="#i-shield"/></svg> On-device planner works without a key. Cloud keys are encrypted in the Android Keystore; the browser preview keeps them in this browser.</p>
               </div>
             </section>
 
@@ -222,9 +223,14 @@
               </header>
               <div class="scroll">
                 <div class="settings-group">
+                  <button class="settings-row" data-action="go-providers">
+                    <span class="settings-row__icon"><svg class="i"><use href="#i-key"/></svg></span>
+                    <span class="settings-row__text"><strong>AI provider</strong><small id="settingsProvider">On-device · no key</small></span>
+                    <svg class="i chev"><use href="#i-chevron-right"/></svg>
+                  </button>
                   <button class="settings-row" data-action="start">
                     <span class="settings-row__icon"><svg class="i"><use href="#i-shield"/></svg></span>
-                    <span class="settings-row__text"><strong>Agent mode</strong><small>On-device accessibility</small></span>
+                    <span class="settings-row__text"><strong>Agent mode</strong><small>Planner + provider</small></span>
                     <svg class="i chev"><use href="#i-chevron-right"/></svg>
                   </button>
                   <button class="settings-row" data-action="permissions">
@@ -248,24 +254,24 @@
                   <label class="settings-row">
                     <span class="settings-row__icon"><svg class="i"><use href="#i-shield"/></svg></span>
                     <span class="settings-row__text"><strong>Confirm dangerous actions</strong><small>Money, delete, send</small></span>
-                    <input type="checkbox" class="switch" checked />
+                    <input type="checkbox" class="switch" id="settingConfirm" checked />
                   </label>
                   <label class="settings-row">
                     <span class="settings-row__icon"><svg class="i"><use href="#i-bolt"/></svg></span>
                     <span class="settings-row__text"><strong>Kill-switch overlay</strong><small>Floating stop button</small></span>
-                    <input type="checkbox" class="switch" checked />
+                    <input type="checkbox" class="switch" id="settingKillSwitch" checked />
                   </label>
                   <label class="settings-row">
                     <span class="settings-row__icon"><svg class="i"><use href="#i-bell"/></svg></span>
                     <span class="settings-row__text"><strong>Run in background</strong><small>Foreground service</small></span>
-                    <input type="checkbox" class="switch" />
+                    <input type="checkbox" class="switch" id="settingBackground" />
                   </label>
                 </div>
 
                 <div class="settings-group">
                   <button class="settings-row" data-action="debug">
                     <span class="settings-row__icon"><svg class="i"><use href="#i-code"/></svg></span>
-                    <span class="settings-row__text"><strong>Developer tools</strong><small>UI tree · prompt · token counter</small></span>
+                    <span class="settings-row__text"><strong>Developer tools</strong><small>UI tree · device state · tools</small></span>
                     <svg class="i chev"><use href="#i-chevron-right"/></svg>
                   </button>
                   <button class="settings-row" data-action="start">
@@ -280,11 +286,11 @@
                   </button>
                   <button class="settings-row" data-action="about">
                     <span class="settings-row__icon"><svg class="i"><use href="#i-info"/></svg></span>
-                    <span class="settings-row__text"><strong>About</strong><small>Android AI Agent · 2026</small></span>
+                    <span class="settings-row__text"><strong>About</strong><small>Java · WebView · Accessibility</small></span>
                     <svg class="i chev"><use href="#i-chevron-right"/></svg>
                   </button>
                 </div>
-                <div class="settings-foot">Built with Kotlin · Compose · Room</div>
+                <div class="settings-foot">Built with Java · WebView · Accessibility</div>
               </div>
             </section>
 
@@ -376,7 +382,7 @@
             <button class="tab is-active" data-tab="chat" aria-label="Chat"><svg class="i"><use href="#i-chat"/></svg><span>Chat</span></button>
             <button class="tab" data-tab="tasks" aria-label="Tasks"><svg class="i"><use href="#i-tasks"/></svg><span>Tasks</span></button>
             <button class="tab" data-tab="console" aria-label="Console"><svg class="i"><use href="#i-terminal"/></svg><span>Console</span></button>
-            <button class="tab" data-tab="providers" aria-label="Runtime"><svg class="i"><use href="#i-phone"/></svg><span>Runtime</span></button>
+            <button class="tab" data-tab="providers" aria-label="AI provider"><svg class="i"><use href="#i-key"/></svg><span>AI</span></button>
             <button class="tab" data-tab="settings" aria-label="Settings"><svg class="i"><use href="#i-sliders"/></svg><span>Settings</span></button>
           </nav>
 
@@ -431,7 +437,7 @@
     </div>
   </div>
 
-  <script src="assets/js/workflow.js?v=6"></script>
-  <script src="assets/js/app.js?v=6"></script>
+  <script src="assets/js/workflow.js?v=8"></script>
+  <script src="assets/js/app.js?v=8"></script>
 </body>
 </html>

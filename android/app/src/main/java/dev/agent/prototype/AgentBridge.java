@@ -1,5 +1,6 @@
 package dev.agent.prototype;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -7,6 +8,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Toast;
@@ -20,20 +22,71 @@ public class AgentBridge {
   private final Context context;
   private final WebView web;
   private final Handler main = new Handler(Looper.getMainLooper());
+  private final ProviderStore providerStore;
+  private final ProviderClient providerClient = new ProviderClient();
 
   public AgentBridge(Context context, WebView web) {
     this.context = context;
     this.web = web;
+    ProviderStore store = null;
+    try {
+      store = new ProviderStore(context);
+    } catch (Exception ignored) {
+    }
+    this.providerStore = store;
   }
 
   @JavascriptInterface
   public boolean isReady() {
+    return AgentAccessibilityService.getInstance() != null || accessibilityEnabled();
+  }
+
+  @JavascriptInterface
+  public boolean isConnected() {
     return AgentAccessibilityService.getInstance() != null;
+  }
+
+  @JavascriptInterface
+  public boolean isAccessibilityEnabled() {
+    return accessibilityEnabled();
+  }
+
+  private boolean accessibilityEnabled() {
+    try {
+      String enabled = Settings.Secure.getString(
+          context.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+      if (enabled == null) return false;
+      ComponentName expected = new ComponentName(context, AgentAccessibilityService.class);
+      TextUtils.SimpleStringSplitter splitter = new TextUtils.SimpleStringSplitter(':');
+      splitter.setString(enabled);
+      while (splitter.hasNext()) {
+        ComponentName component = ComponentName.unflattenFromString(splitter.next());
+        if (expected.equals(component)) return true;
+      }
+    } catch (Exception ignored) {
+    }
+    return false;
   }
 
   @JavascriptInterface
   public boolean isScreenShareSupported() {
     return Build.VERSION.SDK_INT >= 30;
+  }
+
+  @JavascriptInterface
+  public void setBackgroundMode(boolean enabled) {
+    Intent intent = new Intent(context, AgentRunService.class);
+    if (enabled) {
+      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);
+      else context.startService(intent);
+    } else {
+      context.stopService(intent);
+    }
+  }
+
+  @JavascriptInterface
+  public boolean isBackgroundMode() {
+    return AgentRunService.running;
   }
 
   @JavascriptInterface
@@ -46,13 +99,29 @@ public class AgentBridge {
   @JavascriptInterface
   public String execute(String tool, String args) {
     AgentAccessibilityService service = AgentAccessibilityService.getInstance();
-    if (service == null) {
-      return "{\"ok\":false,\"needsUser\":true,\"message\":\"Accessibility is off. Enable Agent in Settings, then try again. I will continue with the rest.\"}";
+    if (service == null && accessibilityEnabled()) {
+      for (int i = 0; i < 25 && service == null; i++) {
+        try {
+          Thread.sleep(100);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          break;
+        }
+        service = AgentAccessibilityService.getInstance();
+      }
     }
+    if (service == null) {
+      boolean enabled = accessibilityEnabled();
+      String message = enabled
+          ? "Accessibility is enabled but still connecting. Wait a moment and try again."
+          : "Accessibility is off. Enable Agent in Settings, then try again. I will continue with the rest.";
+      return "{\"ok\":false,\"needsUser\":true,\"message\":\"" + message + "\"}";
+    }
+    final AgentAccessibilityService activeService = service;
     final String[] result = new String[1];
     final CountDownLatch latch = new CountDownLatch(1);
     main.post(() -> {
-      result[0] = service.execute(tool, args);
+      result[0] = activeService.execute(tool, args);
       latch.countDown();
     });
     try {
@@ -128,6 +197,103 @@ public class AgentBridge {
       return out.toString();
     } catch (Exception e) {
       return "{}";
+    }
+  }
+
+  @JavascriptInterface
+  public String listProviders() {
+    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    try {
+      JSONObject out = new JSONObject();
+      out.put("ok", true);
+      out.put("providers", providerStore.list());
+      out.put("active", providerStore.activeId());
+      return out.toString();
+    } catch (Exception e) {
+      return providerError(e.getMessage());
+    }
+  }
+
+  @JavascriptInterface
+  public String saveProvider(String json) {
+    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    try {
+      JSONObject provider = providerStore.save(new JSONObject(json));
+      if (provider == null) return providerError("Could not save provider");
+      JSONObject out = new JSONObject();
+      out.put("ok", true);
+      out.put("provider", provider);
+      return out.toString();
+    } catch (Exception e) {
+      return providerError(e.getMessage());
+    }
+  }
+
+  @JavascriptInterface
+  public String deleteProvider(String id) {
+    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    try {
+      JSONObject out = new JSONObject();
+      out.put("ok", true);
+      out.put("removed", providerStore.delete(id));
+      return out.toString();
+    } catch (Exception e) {
+      return providerError(e.getMessage());
+    }
+  }
+
+  @JavascriptInterface
+  public String setActiveProvider(String id) {
+    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    try {
+      providerStore.setActive(id);
+      JSONObject out = new JSONObject();
+      out.put("ok", true);
+      return out.toString();
+    } catch (Exception e) {
+      return providerError(e.getMessage());
+    }
+  }
+
+  @JavascriptInterface
+  public String testProvider(String json) {
+    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    try {
+      JSONObject provider = new JSONObject(json);
+      String key = provider.optString("key", "");
+      if (key.isEmpty()) {
+        JSONObject stored = providerStore.get(provider.optString("id", ""));
+        if (stored != null) key = stored.optString("key", "");
+      }
+      return providerClient.test(provider, key).toString();
+    } catch (Exception e) {
+      return providerError(e.getMessage());
+    }
+  }
+
+  @JavascriptInterface
+  public String plan(String prompt, String toolsJson, String providerId) {
+    if (providerStore == null) return providerError("Secure provider storage is unavailable");
+    try {
+      String id = providerId == null || providerId.isEmpty() ? providerStore.activeId() : providerId;
+      JSONObject provider = providerStore.get(id);
+      if (provider == null) return providerError("Select an AI provider first");
+      String key = provider.optString("key", "");
+      if (key.isEmpty()) return providerError("Add an API key for this provider");
+      return providerClient.plan(provider, key, prompt, toolsJson).toString();
+    } catch (Exception e) {
+      return providerError(e.getMessage());
+    }
+  }
+
+  private String providerError(String message) {
+    try {
+      JSONObject out = new JSONObject();
+      out.put("ok", false);
+      out.put("error", message == null ? "Provider request failed" : message);
+      return out.toString();
+    } catch (Exception e) {
+      return "{\"ok\":false,\"error\":\"Provider request failed\"}";
     }
   }
 

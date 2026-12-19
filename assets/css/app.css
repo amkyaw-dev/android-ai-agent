@@ -2933,3 +2933,34 @@ body.is-native .composer-wrap { padding-bottom: calc(8px + env(safe-area-inset-b
 
 .appbar__avatar img,
 .msg__avatar img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; display: block; }
+
+/* ── AI provider + debug + live workflow ───────────────── */
+.provider-card__edit {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.provider-card__edit:hover { color: var(--text); border-color: var(--line-strong); }
+.debug-pre {
+  max-height: 300px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  font: 10.5px/1.5 var(--font-mono);
+  color: var(--text-2);
+}
+.run-panel__wf { max-height: 340px; overflow: auto; align-items: stretch; }
+.run-panel__wf .wf { min-width: 0; }
+.run-panel__body { display: flex; flex-direction: column; }
+.run-panel__wf { order: 2; }
+.run-panel__body .tool-card { order: 1; }
+.provider-note { margin: -6px 0 14px; font-size: 11px; line-height: 1.5; color: var(--text-3); }
+.provider-note:empty { display: none; }
